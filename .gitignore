@@ -9,6 +9,10 @@ orbslam3_data/
 outputs/
 results/
 
+# COLMAP pipeline (see DOCUMENTATION.md): venv, symlinked image tree, database
+.venv-colmap/
+colmap_data/
+
 # webapp build artifacts and dependencies (webapp/.gitignore covers these too;
 # repeated here so the rules hold even if that file is moved or removed)
 webapp/node_modules/
