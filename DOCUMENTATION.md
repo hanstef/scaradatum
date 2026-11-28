@@ -901,8 +901,9 @@ The VIO output used by the converter is `results/seq01/trajectory.csv`; adjust t
 `webapp/` contains a local Next.js viewer that plays the sequence video while
 drawing the reference and estimated trajectories in 3D. It also compares
 per-frame position/orientation errors and aligned metrics. The aligned metrics
-table reports position and orientation MSE (m², deg²) and RMSE, worst-case
-errors, and frame coverage per trajectory.
+table reports mean and RMSE errors for position and orientation, worst-case
+errors, and frame coverage per trajectory; expanding a row shows the full error
+distribution (MSE, median, standard deviation, min, p95, and final error).
 
 The demo shows **reference-aligned camera-frame trajectories**. For `seq01` the
 reference is the ZED ground truth and both Basalt and ORB-SLAM3 are compared

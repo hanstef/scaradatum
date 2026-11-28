@@ -130,9 +130,10 @@ configured reference, so a GT-less comparison is not mislabelled.
 
 On desktop, the video, 3D view, and error charts share one workspace row so
 they can be watched together. The metrics table sits below that workspace and
-reports position and orientation MSE (m², deg²) alongside RMSE, worst-case
-errors, and frame coverage for each trajectory. Presentation mode shows only
-the video and 3D view.
+reports mean and RMSE errors for position and orientation, worst-case errors,
+and frame coverage for each trajectory. Expanding a row reveals the full error
+distribution (MSE, median, standard deviation, min, p95, and final error).
+Presentation mode shows only the video and 3D view.
 
 ## Troubleshooting
 
