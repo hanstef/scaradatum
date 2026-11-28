@@ -16,6 +16,7 @@ ORB-SLAM3 is stronger on every sequence, so the Basalt path is optional.
 | `eval_all.py` | ATE table over `seq01`-`seq10`. |
 | `convert_basalt_trajectory.py` | *Optional:* convert Basalt's `trajectory.csv` into TUM-style camera/IMU trajectories. |
 | `visualize_trajectory.py` | Compare trajectories against a reference, compute errors, and plot them. |
+| `export_web_data.py` | Export GT-aligned trajectories, metrics, and the video proxy for the local web demo. |
 
 The scripts live in `scaradatum/`. The data folders (`dataset_extracted/`,
 `euroc_data/`, `orbslam3_data/`, `outputs/`, `deliveries/`, `results/`) live at
@@ -42,6 +43,7 @@ project root or `scaradatum/`.
 - [Troubleshooting](#troubleshooting)
 - [Using another sequence](#using-another-sequence)
 - [External Basalt VIO step](#external-basalt-vio-step)
+- [Local web demo](#local-web-demo)
 
 ## Project layout
 
@@ -84,7 +86,17 @@ project/
 └── scaradatum/                 # git repository
     ├── README.md
     ├── DOCUMENTATION.md
-    └── ... the scripts listed above
+    ├── convert_to_euroc.py
+    ├── generate_orbslam3_config.py
+    ├── setup_orbslam3.sh
+    ├── run_orbslam3.sh
+    ├── orbslam3_to_tum.py
+    ├── eval_traj.py
+    ├── eval_all.py
+    ├── convert_basalt_trajectory.py
+    ├── visualize_trajectory.py
+    ├── export_web_data.py
+    └── webapp/                 # local Next.js trajectory viewer
 ```
 
 The `euroc_data` folder is the EuRoC-layout dataset consumed by ORB-SLAM3 and by
@@ -107,6 +119,7 @@ Basalt's calibration format; only the parent folder is named `euroc_data`.
   conda activate hackatum
   ```
 
+- `webapp/`: Node.js 20+ and npm.
 - *Optional:* the external Basalt VIO binary (`basalt_vio`) for the Basalt path;
   it is not part of this repository.
 
@@ -547,6 +560,9 @@ timestamp_ms tx ty tz qx qy qz qw
 | `trajectory.txt` | Left-camera pose expressed in the first-camera frame. Directly comparable to the ZED ground-truth `trajectory.txt`. |
 | `trajectory_raw.txt` | Raw Basalt IMU pose. Values are unchanged apart from the timestamp unit (ns → ms) and quaternion order (`wxyz` → `xyzw`). |
 
+`trajectory_raw.txt` is a diagnostic IMU-frame trajectory. The local web demo
+does not display it as a comparison layer.
+
 ### Transform details
 
 The camera pose is computed from the IMU pose and the camera-to-IMU transform:
@@ -849,6 +865,7 @@ The label is sanitized for use in the filename.
 - `eval_traj.py` / `eval_all.py`: `--est`/`--gt` templates with `{seq}`, and `--seqs`.
 - `convert_basalt_trajectory.py`: edit `CURRENT_SEQ`, or pass the positional CSV and `--calib`/`--cam-out`/`--raw-out`.
 - `visualize_trajectory.py`: pass `--ref`, `--est`, and `--labels`.
+- `export_web_data.py`: pass `--sequence seq07`; rerun it after adding or changing trajectories.
 
 For a full rebuild of the generated data:
 
@@ -878,3 +895,48 @@ basalt_vio \
 - See `basalt_vio --help` for output options (`--result-path`, `--save-trajectory`, etc.).
 
 The VIO output used by the converter is `results/seq01/trajectory.csv`; adjust the path if your Basalt run writes it elsewhere.
+
+## Local web demo
+
+`webapp/` contains a local Next.js viewer that plays the sequence video while
+drawing the reference and estimated trajectories in 3D. It also compares
+per-frame position/orientation errors and aligned metrics.
+
+The demo currently exposes **GT-aligned camera-frame trajectories only**. The
+Aligned/Raw toggle has been removed, and `results/<sequence>/trajectory_raw.txt`
+remains a diagnostic artifact rather than a comparison layer in the web UI. The
+3D scene, error charts, and metrics all use the exporter's `poses_aligned` data.
+
+The viewer reads generated JSON, not raw trajectory text. Generate the data
+first:
+
+```bash
+conda activate hackatum
+python3 scaradatum/export_web_data.py --sequence seq01
+```
+
+Then start the app:
+
+```bash
+cd webapp
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+The exporter reuses `visualize_trajectory.py` for timestamp matching, alignment,
+and metrics, so the webapp reports the same numbers as the CLI. It also creates
+a compressed `left_web_h264.mp4` proxy and a poster image. The proxy is encoded
+as H.264 `yuv420p` (4:2:0) because browsers do not reliably decode the source's
+4:4:4 profile.
+
+To add ORB-SLAM3 or a weighted fusion later:
+
+1. Convert the estimate to TUM format. For ORB-SLAM3, use
+   `python3 scaradatum/orbslam3_to_tum.py`.
+2. Add a camera-frame entry to `webapp/demo.config.json`.
+3. Rerun `python3 scaradatum/export_web_data.py --sequence seq01`.
+
+All configured trajectories are aligned to the ground truth automatically. See
+`webapp/README.md` for the configuration shape and keyboard shortcuts.
