@@ -313,7 +313,7 @@ def process_sequence(seq: str, args) -> None:
             file=sys.stderr,
         )
 
-    gaps = max((imu[i + 1][0] - imu[i][0]) * 1e-3 for i in range(len(imu) - 1))
+    gaps_ms = max((imu[i + 1][0] - imu[i][0]) * 1e-6 for i in range(len(imu) - 1))
 
     if args.uniform_imu:
         alt = out_dir / "mav0"
@@ -327,7 +327,7 @@ def process_sequence(seq: str, args) -> None:
         write_imu_csv(alt / "imu0" / "data.csv", uniform)
         imu_note = f"uniform {args.imu_hz:.0f} Hz ({len(uniform)} samples)"
     else:
-        imu_note = f"raw ({len(imu)} samples, max gap {gaps:.1f} ms)"
+        imu_note = f"raw ({len(imu)} samples, max gap {gaps_ms:.1f} ms)"
 
     print(
         f"{seq}: {len(timestamps_ns)} frames, imu rate {rate:.0f} Hz -> "
