@@ -52,7 +52,7 @@ from pathlib import Path
 CURRENT_SEQ = "seq01" 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = PROJECT_ROOT / "results" / CURRENT_SEQ / "trajectory.csv"
-CALIB_PATH = PROJECT_ROOT / "basalt_data" / CURRENT_SEQ / "basalt_calib.json"
+CALIB_PATH = PROJECT_ROOT / "euroc_data" / CURRENT_SEQ / "basalt_calib.json"
 
 # Outputs are written next to the CSV:
 #   trajectory.txt      GT-comparable left-camera trajectory

@@ -43,7 +43,7 @@ from pathlib import Path
 # directory containing this script).
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SEQ_DIR = PROJECT_ROOT / "dataset_extracted" / "seq01"
-OUT_DIR = PROJECT_ROOT / "basalt_data" / "seq01"
+OUT_DIR = PROJECT_ROOT / "euroc_data" / "seq01"
 
 # "png" is lossless; "jpg" is much smaller and is usually fine for VIO.
 IMAGE_FORMAT = "png"
