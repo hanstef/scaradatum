@@ -5,6 +5,7 @@ import type { LoadedTrajectory } from "@/lib/types";
 
 type Props = {
   trajectories: LoadedTrajectory[];
+  referenceLabel: string;
   selectedIds: Set<string>;
   onToggle: (id: string) => void;
   onSelectAll: () => void;
@@ -14,6 +15,7 @@ type Props = {
 
 export default function TrajectorySelector({
   trajectories,
+  referenceLabel,
   selectedIds,
   onToggle,
   onSelectAll,
@@ -28,7 +30,7 @@ export default function TrajectorySelector({
           <h2>Layers</h2>
         </div>
         <div className="flex items-center gap-1">
-          <span className="panel-kicker">GT-aligned</span>
+          <span className="panel-kicker">vs {referenceLabel}</span>
           <button type="button" className="mini-button" onClick={onSelectAll}>
             All
           </button>

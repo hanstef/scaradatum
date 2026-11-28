@@ -19,7 +19,7 @@ estimate over every frame and both cameras, with the metric scale fixed by the
 | `eval_all.py` | ATE table over `seq01`-`seq10`. |
 | `convert_basalt_trajectory.py` | *Optional:* convert Basalt's `trajectory.csv` into TUM-style camera/IMU trajectories. |
 | `visualize_trajectory.py` | Compare trajectories against a reference, compute errors, and plot them. |
-| `export_web_data.py` | Export GT-aligned trajectories, metrics, and the video proxy for the local web demo. |
+| `export_web_data.py` | Export reference-aligned trajectories, metrics, and the video proxy for the local web demo. |
 | `convert_to_colmap.py` | Build the COLMAP rig image tree (`colmap_data/`) and calibration. |
 | `setup_colmap.sh` | Create the `pycolmap` environment (once). |
 | `run_colmap.py` | COLMAP SfM: features, matching, mapping and metric TUM export. |
@@ -1103,19 +1103,26 @@ The VIO output used by the converter is `results/seq01/trajectory.csv`; adjust t
 
 `webapp/` contains a local Next.js viewer that plays the sequence video while
 drawing the reference and estimated trajectories in 3D. It also compares
-per-frame position/orientation errors and aligned metrics.
+per-frame position/orientation errors and aligned metrics. The aligned metrics
+table reports mean and RMSE errors for position and orientation, worst-case
+errors, and frame coverage per trajectory; expanding a row shows the full error
+distribution (MSE, median, standard deviation, min, p95, and final error).
 
-The demo currently exposes **GT-aligned camera-frame trajectories only**. The
-Aligned/Raw toggle has been removed, and `results/<sequence>/trajectory_raw.txt`
-remains a diagnostic artifact rather than a comparison layer in the web UI. The
-3D scene, error charts, and metrics all use the exporter's `poses_aligned` data.
+The demo shows **reference-aligned camera-frame trajectories**. For `seq01` the
+reference is the ZED ground truth and both Basalt and ORB-SLAM3 are compared
+against it. For `seq11` (no ground truth) ORB-SLAM3 is the reference and Basalt
+is compared against it. The Aligned/Raw toggle has been removed, and
+`results/<sequence>/trajectory_raw.txt` remains a diagnostic artifact rather
+than a comparison layer in the web UI. The 3D scene, error charts, and metrics
+all use the exporter's `poses_aligned` data.
 
 The viewer reads generated JSON, not raw trajectory text. Generate the data
 first:
 
 ```bash
 conda activate hackatum
-python3 scaradatum/export_web_data.py --sequence seq01
+python3 scaradatum/export_web_data.py --config scaradatum/webapp/demo.config.json
+python3 scaradatum/export_web_data.py --config scaradatum/webapp/demo.seq11.config.json
 ```
 
 Then start the app:
@@ -1137,9 +1144,17 @@ as H.264 `yuv420p` (4:2:0) because browsers do not reliably decode the source's
 To add ORB-SLAM3 or a weighted fusion later:
 
 1. Convert the estimate to TUM format. For ORB-SLAM3, use
-   `python3 scaradatum/orbslam3_to_tum.py`.
-2. Add a camera-frame entry to `webapp/demo.config.json`.
-3. Rerun `python3 scaradatum/export_web_data.py --sequence seq01`.
+   `python3 scaradatum/orbslam3_to_tum.py` (the result lives in
+   `deliveries/<sequence>.txt`).
+2. Add a camera-frame entry to the sequence config, for example
+   `webapp/demo.config.json` with path `deliveries/{sequence}.txt` (this is how
+   the ORB-SLAM3 layer of `seq01` is configured).
+3. Rerun the exporter with that config.
 
-All configured trajectories are aligned to the ground truth automatically. See
-`webapp/README.md` for the configuration shape and keyboard shortcuts.
+All configured trajectories are aligned to the configured reference
+automatically. For sequences without ground truth, point `reference` at another
+estimate and set `reference_label`/`reference_color`;
+`webapp/demo.seq11.config.json` (Basalt compared against ORB-SLAM3) is the
+example. See `webapp/README.md` for the configuration shape and keyboard
+shortcuts. Generated demo assets under `webapp/public/demo/` are intentionally
+gitignored and must be regenerated locally.
