@@ -900,7 +900,9 @@ The VIO output used by the converter is `results/seq01/trajectory.csv`; adjust t
 
 `webapp/` contains a local Next.js viewer that plays the sequence video while
 drawing the reference and estimated trajectories in 3D. It also compares
-per-frame position/orientation errors and aligned metrics.
+per-frame position/orientation errors and aligned metrics. The aligned metrics
+table reports position and orientation MSE (m², deg²) and RMSE, worst-case
+errors, and frame coverage per trajectory.
 
 The demo currently exposes **GT-aligned camera-frame trajectories only**. The
 Aligned/Raw toggle has been removed, and `results/<sequence>/trajectory_raw.txt`
