@@ -22,21 +22,40 @@ SRC="$ROOT/ORB_SLAM3"
 IMAGE="${ORB_IMAGE:-jahaniam/orbslam3:ubuntu20_noetic_cpu}"
 BRANCH="add_euroc_example.sh"
 
+# GNU sed accepts -i without a suffix; macOS/BSD sed requires an explicit
+# (possibly empty) backup suffix. Detect once so the patches run on both.
+sed_in_place() {
+  if sed --version >/dev/null 2>&1; then
+    sed -i "$@"
+  else
+    sed -i '' "$@"
+  fi
+}
+
 if [ ! -d "$SRC/.git" ]; then
   echo "cloning ORB-SLAM3 ($BRANCH) into $SRC"
   git clone --depth 1 -b "$BRANCH" https://github.com/jahaniam/ORB_SLAM3.git "$SRC"
 fi
 
 # Patch 1: ignore the acceleration gate (idempotent).
-sed -i 's/if (!mFastInit && (mCurrentFrame/if (false \&\& (mCurrentFrame/' \
+sed_in_place 's/if (!mFastInit && (mCurrentFrame/if (false \&\& (mCurrentFrame/' \
   "$SRC/src/Tracking.cc"
+grep -qF 'if (false && (mCurrentFrame' "$SRC/src/Tracking.cc" || {
+  echo "error: Tracking.cc patch did not apply" >&2
+  exit 1
+}
 
 # Patch 2: run the stereo example headless (idempotent).
-sed -i 's/ORB_SLAM3::System::STEREO, true)/ORB_SLAM3::System::STEREO, false)/' \
+sed_in_place 's/ORB_SLAM3::System::STEREO, true)/ORB_SLAM3::System::STEREO, false)/' \
   "$SRC/Examples/Stereo/stereo_euroc.cc"
+grep -qF 'ORB_SLAM3::System::STEREO, false)' \
+  "$SRC/Examples/Stereo/stereo_euroc.cc" || {
+  echo "error: stereo_euroc.cc patch did not apply" >&2
+  exit 1
+}
 
 # Limit parallelism so the build does not run out of memory.
-sed -i 's/make -j$/make -j4/' "$SRC/build.sh"
+sed_in_place 's/make -j$/make -j4/' "$SRC/build.sh"
 
 if [ -d "$SRC/build" ]; then
   BUILD_CMD='cd /ORB_SLAM3/build && make -j4'
