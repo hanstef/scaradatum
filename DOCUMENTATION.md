@@ -3,7 +3,10 @@
 This repository estimates the trajectory of a ZED X Mini stereo sequence with
 **ORB-SLAM3** and validates it against the supplied ground truth. Basalt VIO was
 evaluated as an alternative and as a fusion partner; for these recordings stereo
-ORB-SLAM3 is stronger on every sequence, so the Basalt path is optional.
+ORB-SLAM3 is stronger on every sequence, so the Basalt path is optional. A third,
+offline **COLMAP** pipeline provides an independent global-bundle-adjustment
+estimate over every frame and both cameras, with the metric scale fixed by the
+5 cm stereo baseline.
 
 | Script | Purpose |
 |---|---|
@@ -17,6 +20,11 @@ ORB-SLAM3 is stronger on every sequence, so the Basalt path is optional.
 | `convert_basalt_trajectory.py` | *Optional:* convert Basalt's `trajectory.csv` into TUM-style camera/IMU trajectories. |
 | `visualize_trajectory.py` | Compare trajectories against a reference, compute errors, and plot them. |
 | `export_web_data.py` | Export GT-aligned trajectories, metrics, and the video proxy for the local web demo. |
+| `convert_to_colmap.py` | Build the COLMAP rig image tree (`colmap_data/`) and calibration. |
+| `setup_colmap.sh` | Create the `pycolmap` environment (once). |
+| `run_colmap.py` | COLMAP SfM: features, matching, mapping and metric TUM export. |
+| `run_colmap.sh` | Wrapper that runs `run_colmap.py` inside `.venv-colmap/`. |
+| `colmap_to_tum.py` | Convert a COLMAP model to metric TUM using the stereo baseline. |
 
 The scripts live in `scaradatum/`. The data folders (`dataset_extracted/`,
 `euroc_data/`, `orbslam3_data/`, `outputs/`, `deliveries/`, `results/`) live at
@@ -36,6 +44,7 @@ project root or `scaradatum/`.
 - [orbslam3_to_tum.py](#orbslam3_to_tumpy)
 - [eval_traj.py and eval_all.py](#eval_trajpy-and-eval_allpy)
 - [Results](#results)
+- [COLMAP pipeline](#colmap-pipeline)
 - [convert_basalt_trajectory.py](#convert_basalt_trajectorypy)
 - [visualize_trajectory.py](#visualize_trajectorypy)
 - [Metric definitions](#metric-definitions)
@@ -65,6 +74,12 @@ project/
 │           ├── cam1/{data.csv,data/*.png}
 │           ├── imu0/data.csv
 │           └── state_groundtruth_estimate0/data.csv
+├── colmap_data/
+│   └── seq01/
+│       ├── calibration.json     # PINHOLE intrinsics + 5 cm baseline
+│       ├── pairs.txt            # explicit stereo/long-range image pairs
+│       ├── database.db          # COLMAP features + matches
+│       └── images/rig1/camera{0,1}/<timestamp_ns>.png -> ../../euroc_data/...
 ├── orbslam3_data/
 │   └── seq01/
 │       ├── ZEDX.yaml           # ORB-SLAM3 settings
@@ -75,6 +90,12 @@ project/
 │       └── seq01-stereo/
 │           ├── f_seq01-stereo.txt    # one pose per frame (TUM, ns)
 │           └── kf_seq01-stereo.txt   # keyframes only
+│   └── colmap/
+│       └── seq01/
+│           ├── model/               # binary model exported from the pipeline
+│           ├── sparse/              # raw mapper output (incremental runs)
+│           ├── trajectory.txt       # metric TUM, ms (left camera)
+│           └── stats.json           # registered images, scale, path length
 ├── deliveries/
 │   └── seq11.txt               # deliverable (TUM, ms)
 ├── results/                    # optional Basalt output
@@ -96,6 +117,11 @@ project/
     ├── convert_basalt_trajectory.py
     ├── visualize_trajectory.py
     ├── export_web_data.py
+    ├── convert_to_colmap.py
+    ├── setup_colmap.sh
+    ├── run_colmap.py
+    ├── run_colmap.sh
+    ├── colmap_to_tum.py
     └── webapp/                 # local Next.js trajectory viewer
 ```
 
@@ -120,6 +146,12 @@ Basalt's calibration format; only the parent folder is named `euroc_data`.
   ```
 
 - `webapp/`: Node.js 20+ and npm.
+- COLMAP pipeline: `scaradatum/setup_colmap.sh` creates `.venv-colmap/` and
+  installs `pycolmap` (CPU; no CUDA required). With `uv` it provides Python 3.12
+  automatically. The 4.2.1 wheels are `macosx_14_0_arm64` only, so macOS needs
+  14+ on Apple Silicon; Intel Macs need a source build. The legacy vocabulary
+  trees from the COLMAP website are flann-based and incompatible with COLMAP
+  4.x, so loop closure is implemented with long-range image pairs instead.
 - *Optional:* the external Basalt VIO binary (`basalt_vio`) for the Basalt path;
   it is not part of this repository.
 
@@ -161,6 +193,23 @@ results/seq01/trajectory{,_raw}.txt
       │  python3 scaradatum/visualize_trajectory.py
       ▼
 3D comparison, error plots, optional metrics/histograms/CSVs
+```
+
+COLMAP branch (offline global bundle adjustment, metric scale from the stereo baseline):
+
+```text
+euroc_data/seq01
+      │  python3 scaradatum/convert_to_colmap.py seq01
+      ▼
+colmap_data/seq01/{calibration.json, images/rig1/camera{0,1}/..., pairs.txt}
+      │  scaradatum/setup_colmap.sh          (once: venv + pycolmap)
+      │  scaradatum/run_colmap.sh seq01
+      ▼
+outputs/colmap/seq01/{model/, sparse/0/, trajectory.txt, stats.json}
+      │  python3 scaradatum/eval_traj.py outputs/colmap/seq01/trajectory.txt \
+      │        dataset_extracted/seq01/trajectory.txt --anchor 2
+      ▼
+ATE / drift; add the trajectory to webapp/demo.config.json to compare visually
 ```
 
 ## `convert_to_euroc.py`
@@ -487,6 +536,29 @@ mean        -       2.292
 not a feature shortage. For comparison, Basalt VIO reaches 3.24 mm on `seq01`
 and 40.9 mm on `seq10`.
 
+COLMAP, global SfM over all 1202 images with the metric scale recovered from the
+stereo baseline (mapping 135-530 s on 16 CPU cores; 17k-25k points; 0.89-1.02 px
+mean reprojection error):
+
+```text
+seq      poses  rmse[mm]  max[mm]  last[mm]  drift[mm]  notes
+seq01      601     1.733    5.826     2.017      5.064
+seq03      601     1.454    5.736     1.959     39.461  --skip-retriangulation
+seq10      601     8.294   16.204     7.777     20.457
+```
+
+On `seq01` COLMAP is level with stereo ORB-SLAM3 (1.73 vs 1.81 mm RMSE) while
+being independent in front end (SIFT), optimiser (global BA over every frame)
+and failure mode. That makes it a useful third estimate for a consensus rather
+than a replacement. `seq10` stays at 8.29 mm (ORB-SLAM3 7.99-8.90 mm across
+runs): the fastest sequence is limited by motion blur at 0.21 m/s and 30 fps,
+not by the optimiser. `seq03` is the degenerate case: the global BA reported
+non-positive-definite linear systems and its retriangulation stage did not
+finish in the test budget, so the row above uses `--skip-retriangulation`; it is
+still level with ORB-SLAM3 (1.45 vs 1.24 mm RMSE, 39.5 vs 34.4 mm drift). COLMAP
+is also non-causal and takes minutes per sequence, so it is not a drop-in online
+tracker.
+
 The numbers move by a few percent between runs (e.g. `seq01` between 1.80 and
 1.89 mm) because ORB-SLAM3's tracking, local mapping and loop closing threads are
 not deterministic. Treat differences below ~0.1 mm as noise.
@@ -504,6 +576,137 @@ not deterministic. Treat differences below ~0.1 mm as noise.
 Stereo-inertial fails because these recordings have almost no rotational excitation
 (10-20 deg roll, 2-11 deg net yaw) and no standstill, so gyro bias, gravity and
 scale are not observable. The IMU itself is fine (200 Hz, max gap 20-25 ms).
+
+## COLMAP pipeline
+
+Offline Structure-from-Motion / bundle adjustment with COLMAP 4.x. Unlike
+ORB-SLAM3 and Basalt, it uses **all frames and both cameras** (1202 images for a
+601-frame sequence) in one global bundle adjustment. The purpose is an
+independent estimate with a different front end (SIFT) and a different optimiser
+(global BA), not a lower error floor: on `seq01` it is level with ORB-SLAM3
+(1.73 vs 1.81 mm ATE). The price is that it is non-causal (minutes per sequence).
+
+COLMAP is scale-free, so the metric scale is fixed by the ZED stereo baseline:
+for every registered frame the distance between the `camera0` and `camera1`
+centres is measured, and the model is scaled by
+`baseline_m / median(distance)`. The left-camera trajectory is then written in
+TUM format.
+
+### Run
+
+```bash
+scaradatum/setup_colmap.sh                      # once: .venv-colmap + pycolmap
+python3 scaradatum/convert_to_colmap.py seq01   # symlink frames + calibration
+scaradatum/run_colmap.sh seq01                  # incremental mapper
+scaradatum/run_colmap.sh seq01 --method global  # GLOMAP, ~9 min on 16 cores
+python3 scaradatum/eval_traj.py \
+    outputs/colmap/seq01/trajectory.txt \
+    dataset_extracted/seq01/trajectory.txt --anchor 2
+```
+
+Batch:
+
+```bash
+python3 scaradatum/convert_to_colmap.py --all
+scaradatum/run_colmap.sh --all --method global
+python3 scaradatum/eval_all.py \
+    --est 'outputs/colmap/{seq}/trajectory.txt' \
+    --gt  'dataset_extracted/{seq}/trajectory.txt' --anchor 2
+```
+
+### `convert_to_colmap.py`
+
+- Links `euroc_data/<seq>/mav0/cam{0,1}/data/*.png` into
+  `colmap_data/<seq>/images/rig1/camera{0,1}/`. Symlinks, no copies.
+- Writes `colmap_data/<seq>/calibration.json` with the PINHOLE parameters and
+  the 5 cm baseline.
+- `--stride N` keeps every Nth frame (quick experiments; the default is 1).
+- `--overwrite` rebuilds the tree.
+
+### `run_colmap.py` / `run_colmap.sh`
+
+`run_colmap.sh` runs the Python script inside `.venv-colmap/`.
+
+| Flag | Default | Description |
+|---|---|---|
+| `seq ...` | — | Sequence names. |
+| `--all` | off | Every prepared `colmap_data/seq*`. |
+| `--method` | `incremental` | `incremental` (COLMAP mapper) or `global` (GLOMAP). |
+| `--max-features` | `6000` | SIFT features per image. |
+| `--overlap` | `15` | Sequential matching overlap (frames). |
+| `--vocab-tree` | off | COLMAP-4 faiss vocabulary tree for loop detection. |
+| `--min-matches` | `15` | Minimum verified matches per pair. |
+| `--init-min-tri-angle` | `4.0` | Init triangulation angle in degrees; the COLMAP default of 16 does not work for this close, slow scene. |
+| `--threads` | all cores | Worker threads. |
+| `--overwrite` | off | Delete the database and previous model. |
+| `--rematch` | off | Rerun matching, keep features. |
+| `--remap` | off | Rerun mapping, keep features/matches. |
+| `--skip-retriangulation` | off | `global` only: stop after rotation averaging, global positioning and BA. Faster, but the model keeps more outliers; use it when the retriangulation stage stalls on a degenerate sequence. |
+
+The stages:
+
+1. **Features** — SIFT, `PER_FOLDER`, fixed PINHOLE intrinsics. Intrinsics are
+   not refined.
+2. **Matching** — sequential (`overlap` frames, quadratic overlap) plus
+   explicit pairs: every stereo pair (`camera0`/`camera1`, same timestamp) and
+   long-range pairs at 1, 2, 4, 8, 16 and 32 × overlap. The long-range pairs
+   replace vocabulary-tree loop detection: the trees published by COLMAP are
+   still flann-based while COLMAP 4.x requires a faiss index (it aborts with
+   `Failed to read faiss index`). Pass `--vocab-tree` with a COLMAP-4 tree to
+   enable retrieval instead.
+3. **Mapping** — incremental SfM (`mapper`) or global SfM (`global_mapper`),
+   `init_min_tri_angle=4`, fixed intrinsics. The largest model is kept.
+4. **Metric scale** — `median(||c_camera0 - c_camera1||)` over the registered
+   frames gives the scale; `baseline_relative_mad` in `stats.json` reports the
+   consistency of that estimate.
+5. **Export** — `colmap_to_tum.py` writes the metric left-camera TUM file.
+
+### Outputs
+
+```text
+outputs/colmap/seq01/
+├── model/             # binary model used for the export
+├── sparse/            # raw mapper output (incremental runs only)
+├── trajectory.txt     # timestamp_ms tx ty tz qx qy qz qw, metres
+└── stats.json         # registered images, points, reprojection error, scale
+```
+
+The TUM file is already in the deliverable format; copy it to
+`deliveries/<seq>.txt` when COLMAP is used for the submission.
+
+`colmap_to_tum.py` can be run on its own:
+
+```bash
+scaradatum/.venv-colmap/bin/python scaradatum/colmap_to_tum.py \
+    outputs/colmap/seq01/model --seq seq01 \
+    --out outputs/colmap/seq01/trajectory.txt \
+    --stats outputs/colmap/seq01/stats.json
+```
+
+The script also accepts the raw ZED calibration via `--calib` and an explicit
+`--baseline`, and can export `camera1` with `--camera camera1`.
+
+### Notes
+
+- No CUDA needed: SIFT, matching and SfM run on CPU. On 16 cores a full
+  1202-image sequence takes about 5-9 minutes with `--method global` (GLOMAP),
+  depending on the sequence; the incremental mapper is slower (well over
+  10 minutes). Use `convert_to_colmap.py --stride 2` for quick experiments.
+- macOS: use `setup_colmap.sh` with `uv` (or Python >= 3.10). `pycolmap` 4.2.1
+  ships macOS 14+ Apple Silicon wheels; Intel Macs must build COLMAP and
+  pycolmap from source.
+- The reconstruction is non-causal; it cannot drive a live system, but it can
+  produce the deliverable and act as an accuracy reference for ORB-SLAM3 and
+  Basalt.
+- The scale assumes the ZED baseline is correct. A 0.1 % baseline error is
+  2.6 mm on a 2.6 m path; `stats.json` reports the per-frame baseline spread.
+- If only a subset of images is registered, check `stats.json` and try
+  `--method global`, a larger `--overlap` or `--init-min-tri-angle 2`.
+- COLMAP's camera-rig constraints were evaluated first and rejected for the
+  scale step: with a 5 cm rig the stereo offset is tiny relative to the scene,
+  so the mapper still converges to a monocular (arbitrary) scale and rejects
+  the stereo matches as outliers. The post-hoc baseline scaling above is the
+  reliable route.
 
 ## `convert_basalt_trajectory.py`
 
