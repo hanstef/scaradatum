@@ -297,6 +297,7 @@ export default function DemoViewer() {
 
           <TrajectorySelector
             trajectories={data.trajectories}
+            referenceLabel={data.reference.label}
             selectedIds={selectedIds}
             onToggle={toggleSelected}
             onSelectAll={selectAll}
@@ -306,13 +307,17 @@ export default function DemoViewer() {
 
           <ErrorCharts
             trajectories={selected}
+            referenceLabel={data.reference.label}
             startMs={data.meta.video.start_ms}
             durationMs={data.meta.video.duration_s * 1000}
             currentTimeMs={relativeTimeMs}
             onSeek={seekTo}
           />
 
-          <MetricsPanel trajectories={selected} />
+          <MetricsPanel
+            trajectories={selected}
+            referenceLabel={data.reference.label}
+          />
 
           {presentation ? (
             <div className="presentation-strip">
@@ -361,7 +366,7 @@ function ErrorCard({ message }: { message: string }) {
         </div>
         <div className="command-box">
           <RotateCcw className="h-4 w-4" />
-          <code>python3 export_web_data.py --sequence seq01</code>
+          <code>npm run export:data</code>
         </div>
         <p className="error-hint">
           Run the exporter from the repository root, then reload this page.

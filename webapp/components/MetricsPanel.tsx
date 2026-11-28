@@ -6,6 +6,7 @@ import type { LoadedTrajectory } from "@/lib/types";
 
 type Props = {
   trajectories: LoadedTrajectory[];
+  referenceLabel: string;
 };
 
 type MetricKey =
@@ -46,7 +47,7 @@ function formatValue(value: number, digits: number): string {
     : value.toFixed(digits);
 }
 
-export default function MetricsPanel({ trajectories }: Props) {
+export default function MetricsPanel({ trajectories, referenceLabel }: Props) {
   const [sortKey, setSortKey] = useState<MetricKey>("pos_rmse");
 
   const rows = useMemo(() => {
@@ -80,7 +81,7 @@ export default function MetricsPanel({ trajectories }: Props) {
           <BarChart3 className="h-4 w-4 text-emerald-400" />
           <h2>Aligned metrics</h2>
         </div>
-        <span className="panel-kicker">lower is better · coverage higher is better</span>
+        <span className="panel-kicker">vs {referenceLabel} · lower is better · coverage higher is better</span>
       </div>
 
       {rows.length === 0 ? (

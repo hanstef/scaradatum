@@ -1,0 +1,26 @@
+{
+  "sequence": "seq11",
+  "title": "seq11 — Basalt vs ORB-SLAM3 (no ground truth)",
+  "reference": "deliveries/{sequence}.txt",
+  "reference_label": "ORB-SLAM3 (reference)",
+  "reference_color": "#a78bfa",
+  "video": {
+    "source": "dataset_extracted/{sequence}/left.mp4",
+    "timestamps": "dataset_extracted/{sequence}/timestamps.csv",
+    "web_name": "left_web_h264.mp4",
+    "poster_name": "poster.jpg",
+    "scale": "960:600",
+    "crf": 23
+  },
+  "max_dt_ms": 20.0,
+  "trajectories": [
+    {
+      "id": "basalt_camera",
+      "label": "Basalt camera",
+      "algorithm": "Basalt",
+      "variant": "camera frame",
+      "path": "results/{sequence}/trajectory.txt",
+      "color": "#38bdf8"
+    }
+  ]
+}

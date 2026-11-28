@@ -40,6 +40,7 @@ export type LoadedTrajectory = TrajectoryData & {
 export type ReferenceData = {
   label: string;
   color: string;
+  source?: string;
   poses: Pose[];
 };
 
@@ -68,6 +69,7 @@ export type SequenceMeta = {
     label: string;
     color: string;
     file: string;
+    source?: string;
   };
   trajectories: TrajectoryEntry[];
 };
