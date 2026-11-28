@@ -369,7 +369,7 @@ export default function TrajectoryScene({
         >
           Reset view
         </button>
-        <span>GT-aligned camera frame</span>
+        <span>aligned to {reference.label}</span>
       </div>
     </section>
   );

@@ -1,6 +1,9 @@
 {
   "sequence": "seq01",
+  "title": "seq01 — Basalt vs ORB-SLAM3 (GT reference)",
   "reference": "dataset_extracted/{sequence}/trajectory.txt",
+  "reference_label": "Ground truth",
+  "reference_color": "#9ca3af",
   "video": {
     "source": "dataset_extracted/{sequence}/left.mp4",
     "timestamps": "dataset_extracted/{sequence}/timestamps.csv",
@@ -18,6 +21,14 @@
       "variant": "camera frame",
       "path": "results/{sequence}/trajectory.txt",
       "color": "#38bdf8"
+    },
+    {
+      "id": "orbslam3_camera",
+      "label": "ORB-SLAM3",
+      "algorithm": "ORB-SLAM3",
+      "variant": "camera frame",
+      "path": "deliveries/{sequence}.txt",
+      "color": "#a78bfa"
     }
   ]
 }

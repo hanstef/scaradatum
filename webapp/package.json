@@ -8,8 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "export:data": "cd .. && python3 export_web_data.py --sequence seq01",
-    "export:data:json": "cd .. && python3 export_web_data.py --sequence seq01 --skip-video"
+    "export:data": "cd .. && python3 export_web_data.py --config webapp/demo.config.json && python3 export_web_data.py --config webapp/demo.seq11.config.json",
+    "export:data:json": "cd .. && python3 export_web_data.py --config webapp/demo.config.json --skip-video && python3 export_web_data.py --config webapp/demo.seq11.config.json --skip-video",
+    "export:data:seq01": "cd .. && python3 export_web_data.py --config webapp/demo.config.json",
+    "export:data:seq11": "cd .. && python3 export_web_data.py --config webapp/demo.seq11.config.json"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
