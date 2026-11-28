@@ -134,6 +134,21 @@ reports position and orientation MSE (m², deg²) alongside RMSE, worst-case
 errors, and frame coverage for each trajectory. Presentation mode shows only
 the video and 3D view.
 
+## Troubleshooting
+
+If the viewer shows **Demo data not available**:
+
+- Transient network and 5xx failures are retried automatically twice. Use the
+  **Retry** button if the dev server was restarting or you just switched
+  branches.
+- Confirm `webapp/public/demo/index.json` lists the sequence and that its
+  `meta.json`, `reference.json`, and trajectory JSON files exist. The error
+  message includes the URL that failed.
+- If you generated demo data while `next dev` was running, reload the page or
+  restart the dev server so it picks up the new files under `public/`.
+- A 4xx response is not retried; run `npm run export:data` to create the
+  missing asset.
+
 ## Structure
 
 - `components/DemoViewer.tsx` — page state, data loading, keyboard shortcuts
