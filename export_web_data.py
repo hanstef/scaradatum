@@ -14,7 +14,6 @@ Run from the repository root::
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import os
 import shutil
@@ -23,13 +22,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
 os.environ.setdefault("MPLBACKEND", "Agg")
 
 import numpy as np
 from scipy.spatial.transform import Rotation as Rot
 
+from common import PROJECT_ROOT, die, ffmpeg_executable, resolve_path
+from trajectory_io import read_timestamps_ms
 from visualize_trajectory import (
-    PROJECT_ROOT,
     align_orientations,
     align_positions,
     error_stats,
@@ -39,11 +42,6 @@ from visualize_trajectory import (
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 DEFAULT_CONFIG = WEBAPP_DIR / "demo.config.json"
-
-
-def die(message: str) -> None:
-    print(f"error: {message}", file=sys.stderr)
-    raise SystemExit(1)
 
 
 def load_config(path: Path) -> dict[str, Any]:
@@ -59,37 +57,7 @@ def load_config(path: Path) -> dict[str, Any]:
 
 
 def resolve_project_path(value: str, sequence: str) -> Path:
-    text = value.format(sequence=sequence)
-    path = Path(text).expanduser()
-    return path if path.is_absolute() else (PROJECT_ROOT / path)
-
-
-def read_timestamps(path: Path) -> np.ndarray:
-    """Read the first column of a timestamp CSV, ignoring its header."""
-    if not path.is_file():
-        die(f"timestamps file not found: {path}")
-    values: list[float] = []
-    with path.open(newline="") as fh:
-        for row in csv.reader(fh):
-            if not row:
-                continue
-            try:
-                values.append(float(row[0]))
-            except ValueError:
-                continue
-    if len(values) < 2:
-        die(f"{path}: expected at least two timestamps")
-    timestamps = np.asarray(values, dtype=float)
-    if not np.all(np.diff(timestamps) > 0):
-        die(f"{path}: timestamps must be strictly increasing")
-    return timestamps
-
-
-def ensure_ffmpeg() -> str:
-    executable = shutil.which("ffmpeg")
-    if executable is None:
-        die("ffmpeg was not found on PATH")
-    return executable
+    return resolve_path(value.format(sequence=sequence))
 
 
 def verify_video_proxy(path: Path) -> None:
@@ -153,7 +121,7 @@ def make_video_proxy(
     if not source.is_file():
         die(f"video not found: {source}")
     command = [
-        ensure_ffmpeg(),
+        ffmpeg_executable(),
         "-y",
         "-i",
         str(source),
@@ -190,7 +158,7 @@ def make_poster(source: Path, destination: Path, force: bool) -> None:
     if not source.is_file():
         die(f"video not found: {source}")
     command = [
-        ensure_ffmpeg(),
+        ffmpeg_executable(),
         "-y",
         "-ss",
         "0",
@@ -387,7 +355,7 @@ def main() -> None:
 
     video_config = config.get("video", {})
     timestamps_path = resolve_project_path(video_config["timestamps"], sequence)
-    timestamps = read_timestamps(timestamps_path)
+    timestamps = np.asarray(read_timestamps_ms(timestamps_path), dtype=float)
     start_ms = float(timestamps[0])
     duration_s = round(float((timestamps[-1] - timestamps[0]) / 1000.0), 6)
     fps = (

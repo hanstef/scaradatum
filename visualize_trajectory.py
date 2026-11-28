@@ -41,6 +41,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
+from common import PROJECT_ROOT, die, resolve_path  # noqa: E402
+
 try:
     import matplotlib.pyplot as plt
     import numpy as np
@@ -54,7 +59,6 @@ except ModuleNotFoundError as exc:
 # ---------------------------------------------------------------------------
 # Configuration -- edit these constants if you do not use the CLI arguments
 # ---------------------------------------------------------------------------
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 REFERENCE_FILE = PROJECT_ROOT / "dataset_extracted" / "seq01" / "trajectory.txt"
 ESTIMATE_FILES = [
     PROJECT_ROOT / "results" / "seq01" / "trajectory.txt",
@@ -124,19 +128,6 @@ class Comparison:
     @property
     def max_dt_ms(self) -> float:
         return float(np.max(np.abs(self.dt_ms)))
-
-
-# ---------------------------------------------------------------------------
-# Small helpers
-# ---------------------------------------------------------------------------
-def die(message: str) -> None:
-    print(f"error: {message}", file=sys.stderr)
-    raise SystemExit(1)
-
-
-def resolve_path(path) -> Path:
-    path = Path(path).expanduser()
-    return path if path.is_absolute() else (PROJECT_ROOT / path)
 
 
 def load_tum(path: Path, label: str | None = None) -> Trajectory:
