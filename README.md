@@ -33,16 +33,11 @@ Input (per sequence, in `dataset_extracted/<seq>/`):
        python3 scaradatum/generate_orbslam3_config.py --all --uniform-imu
        # -> orbslam3_data/<seq>/ZEDX.yaml, times.txt, mav0/ (gap-free IMU)
 
-4. **Build ORB-SLAM3 once** (the docker image ships no binaries):
+4. **Build ORB-SLAM3 once** (the docker image ships no binaries). The script also
+   applies the two required source patches (acceleration gate, headless viewer):
 
-       mkdir -p ORB_SLAM3
-       git clone --depth 1 -b add_euroc_example.sh \
-           https://github.com/jahaniam/ORB_SLAM3.git ORB_SLAM3
-       docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME=/tmp \
-           -v "$PWD/ORB_SLAM3:/ORB_SLAM3" \
-           jahaniam/orbslam3:ubuntu20_noetic_cpu \
-           bash -c 'cd /ORB_SLAM3 && ./build.sh'
-       chmod +x scaradatum/run_orbslam3.sh
+       chmod +x scaradatum/setup_orbslam3.sh scaradatum/run_orbslam3.sh
+       scaradatum/setup_orbslam3.sh
 
 5. **Run ORB-SLAM3** (pure stereo; see the note below on inertial mode):
 
