@@ -16,6 +16,7 @@ import type { LoadedTrajectory } from "@/lib/types";
 
 type Props = {
   trajectories: LoadedTrajectory[];
+  referenceLabel: string;
   startMs: number;
   durationMs: number;
   currentTimeMs: number;
@@ -164,6 +165,7 @@ function ErrorChart({
 
 export default function ErrorCharts({
   trajectories,
+  referenceLabel,
   startMs,
   durationMs,
   currentTimeMs,
@@ -183,7 +185,7 @@ export default function ErrorCharts({
           <Activity className="h-4 w-4 text-amber-400" />
           <h2>Error over time</h2>
         </div>
-        <span className="panel-kicker">click a chart to seek the video</span>
+        <span className="panel-kicker">vs {referenceLabel} · click a chart to seek the video</span>
       </div>
       <div className="charts-grid">
         <ErrorChart

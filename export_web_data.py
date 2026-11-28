@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Export local trajectory data for the web demo.
 
-Reads ``webapp/demo.config.json``, reuses the alignment and metric functions
-from ``visualize_trajectory.py``, and writes compact JSON plus a web-friendly
-video proxy into ``webapp/public/demo/<sequence>/``.
+Reads a sequence config (default ``webapp/demo.config.json``), reuses the
+alignment and metric functions from ``visualize_trajectory.py``, and writes
+compact JSON plus a web-friendly video proxy into
+``webapp/public/demo/<sequence>/``.
 
 Run from the repository root::
 
     conda activate hackatum
-    python3 export_web_data.py --sequence seq01
+    python3 export_web_data.py --config webapp/demo.config.json
+    python3 export_web_data.py --config webapp/demo.seq11.config.json
 """
 
 from __future__ import annotations
@@ -385,6 +387,12 @@ def main() -> None:
     if len(reference.ts_ms) < 2:
         die("reference trajectory needs at least 2 frames")
 
+    # The reference is usually the ZED ground truth, but sequences without GT
+    # use another estimate (e.g. ORB-SLAM3) as the comparison baseline.
+    reference_label = str(config.get("reference_label", "Ground truth"))
+    reference_color = str(config.get("reference_color", "#9ca3af"))
+    reference_source = str(config["reference"]).format(sequence=sequence)
+
     video_config = config.get("video", {})
     timestamps_path = resolve_project_path(video_config["timestamps"], sequence)
     timestamps = read_timestamps(timestamps_path)
@@ -416,8 +424,9 @@ def main() -> None:
             make_poster(video_source, poster_destination, args.force_video)
 
     reference_data = {
-        "label": "Ground truth",
-        "color": "#9ca3af",
+        "label": reference_label,
+        "color": reference_color,
+        "source": reference_source,
         "poses": pose_rows(reference.ts_ms, reference.pos, reference.quats),
     }
     write_json(out_dir / "reference.json", reference_data)
@@ -466,9 +475,10 @@ def main() -> None:
             "fps": fps,
         },
         "reference": {
-            "label": "Ground truth",
-            "color": "#9ca3af",
+            "label": reference_label,
+            "color": reference_color,
             "file": "reference.json",
+            "source": reference_source,
         },
         "trajectories": trajectory_entries,
     }
@@ -482,7 +492,7 @@ def main() -> None:
 
     print()
     print(f"sequence: {sequence}")
-    print(f"reference: {len(reference.ts_ms)} frames")
+    print(f"reference: {reference_label} ({len(reference.ts_ms)} frames)")
     print(
         f"video start: {start_ms:.3f} ms, "
         f"duration: {duration_s:.3f} s, fps: {fps:.1f}"

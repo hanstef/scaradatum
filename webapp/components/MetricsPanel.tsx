@@ -6,6 +6,7 @@ import type { LoadedTrajectory } from "@/lib/types";
 
 type Props = {
   trajectories: LoadedTrajectory[];
+  referenceLabel: string;
 };
 
 type MetricKey =
@@ -74,7 +75,7 @@ function formatValue(value: number, digits: number): string {
     : value.toFixed(digits);
 }
 
-export default function MetricsPanel({ trajectories }: Props) {
+export default function MetricsPanel({ trajectories, referenceLabel }: Props) {
   const [sortKey, setSortKey] = useState<MetricKey>("pos_rmse");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
@@ -122,7 +123,8 @@ export default function MetricsPanel({ trajectories }: Props) {
           <h2>Aligned metrics</h2>
         </div>
         <span className="panel-kicker">
-          lower is better · coverage higher is better · expand a row for details
+          vs {referenceLabel} · lower is better · coverage higher is better ·
+          expand a row for details
         </span>
       </div>
 
