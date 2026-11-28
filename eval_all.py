@@ -25,30 +25,11 @@ import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from eval_traj import align, associate, error_stats, read_trajectory  # noqa: E402
-
-
-def evaluate(est_path: Path, gt_path: Path, max_diff: float, anchor: float):
-    estimate = read_trajectory(est_path)
-    truth = read_trajectory(gt_path)
-    pairs = associate(estimate, truth, max_diff)
-    if len(pairs) < 3:
-        return None
-    est_pts = [est for _, est, _ in pairs]
-    gt_pts = [gt for _, _, gt in pairs]
-    r, t = align(est_pts, gt_pts)
-    stats = error_stats(r, t, pairs)
-    drift = None
-    if anchor > 0.0:
-        t0 = truth[0][0]
-        head = [(est, gt) for ts, est, gt in pairs if ts - t0 <= anchor]
-        if len(head) >= 3:
-            ra, ta = align([e for e, _ in head], [g for _, g in head])
-            drift = error_stats(ra, ta, pairs)
-    return len(pairs), stats, drift
+from common import PROJECT_ROOT  # noqa: E402
+from trajectory_io import read_poses  # noqa: E402
+from trajectory_metrics import evaluate_trajectory  # noqa: E402
 
 
 def main() -> None:
@@ -77,11 +58,15 @@ def main() -> None:
         if not est_path.is_file() or not gt_path.is_file():
             print(f"{seq:7s} {'-':>6s} (missing)")
             continue
-        result = evaluate(est_path, gt_path, args.max_diff, args.anchor)
-        if result is None:
+        estimate = read_poses(est_path)
+        truth = read_poses(gt_path)
+        result = evaluate_trajectory(
+            estimate, truth, args.max_diff, args.anchor
+        )
+        if result.stats is None:
             print(f"{seq:7s} {'-':>6s} (no association)")
             continue
-        count, stats, drift = result
+        count, stats, drift = result.matched, result.stats, result.drift_stats
         line = (
             f"{seq:7s} {count:6d} {stats['rmse'] * 1000:9.3f} "
             f"{stats['max'] * 1000:8.3f} {stats['final'] * 1000:9.3f}"
