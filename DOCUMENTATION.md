@@ -478,6 +478,20 @@ The numbers move by a few percent between runs (e.g. `seq01` between 1.80 and
 1.89 mm) because ORB-SLAM3's tracking, local mapping and loop closing threads are
 not deterministic. Treat differences below ~0.1 mm as noise.
 
+### Measured and rejected
+
+| Change | Effect on ATE |
+|---|---|
+| Savitzky-Golay smoothing of the estimate | 1.841 -> 1.820 mm (frame-to-frame jitter is only 0.2-0.6 mm) |
+| Free scale fit | 0.06-0.54 mm, but only if the scoring allows Sim(3) |
+| Median of 5 forward runs (+ 5 mirrored runs) | 1.841 -> 1.809 mm (~2 %) |
+| Stereo-inertial (`--uniform-imu`) | does not run: 20 poses, 3 map resets |
+| Global BA before saving | no effect, every value inside the run-to-run spread |
+
+Stereo-inertial fails because these recordings have almost no rotational excitation
+(10-20 deg roll, 2-11 deg net yaw) and no standstill, so gyro bias, gravity and
+scale are not observable. The IMU itself is fine (200 Hz, max gap 20-25 ms).
+
 ## `convert_basalt_trajectory.py`
 
 *Optional.* Kept for the Basalt path; the ORB-SLAM3 pipeline does not need it.
@@ -823,6 +837,8 @@ The label is sanitized for use in the filename.
 | opencv exception about `ThDepth` | The YAML has an integer instead of a float; regenerate it with `generate_orbslam3_config.py`. |
 | ATE is huge / the trajectory is mirrored | Wrong intrinsics in the YAML, or the estimate is an IMU pose compared against camera GT. |
 | `only N matched frames within ... ms` with ORB output | ORB-SLAM3 writes **ns**; convert with `orbslam3_to_tum.py` before comparing in `visualize_trajectory.py`. |
+| `--uniform-imu` writes 20 poses and logs `Not enough motion for initializing` | Expected: the inertial mode needs rotational excitation, which these recordings do not have. Use `--stereo`. |
+| `seq10` differs by up to 1 mm between runs | Expected: 7.99-9.36 mm over four runs (91-94 keyframes). Compare `seq10` only against `seq10`. |
 
 ## Using another sequence
 
