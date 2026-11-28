@@ -33,16 +33,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from convert_to_euroc import matrix_from_rowmajor, se3_inverse  # noqa: E402
+from common import PROJECT_ROOT, die  # noqa: E402
+from geometry import matrix_from_rowmajor, se3_inverse  # noqa: E402
+from trajectory_io import (  # noqa: E402
+    read_imu_csv,
+    read_timestamps_ns,
+    read_zed_stereo_transform,
+    write_euroc_imu_csv,
+)
 
 SEQ_ROOT = PROJECT_ROOT / "dataset_extracted"
 EUROC_ROOT = PROJECT_ROOT / "euroc_data"
@@ -63,48 +68,11 @@ IMU_GYRO_WALK = 1.9393e-05
 IMU_ACC_WALK = 3.0e-03
 
 
-def die(message: str) -> None:
-    print(f"error: {message}", file=sys.stderr)
-    raise SystemExit(1)
-
-
 # ---------------------------------------------------------------------------
 # Input parsing
 # ---------------------------------------------------------------------------
 def read_calibration(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def read_timestamps_ns(path: Path) -> list[int]:
-    """Read timestamp_ms values (header tolerated) and return nanoseconds."""
-    values: list[int] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        text = line.strip()
-        if not text or not text[0].isdigit():
-            continue
-        values.append(int(round(float(text.split(",")[0]) * 1_000_000)))
-    if not values:
-        die(f"no timestamps in {path}")
-    return values
-
-
-def read_imu(path: Path):
-    """Return (t_ns, ax, ay, az, gx, gy, gz) with the gyro converted to rad/s."""
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        text = line.strip()
-        if not text or not text[0].isdigit():
-            continue
-        parts = [p.strip() for p in text.split(",")]
-        if len(parts) < 7:
-            continue
-        t_ns = int(round(float(parts[0]) * 1_000_000))
-        ax, ay, az = (float(v) for v in parts[1:4])
-        gx, gy, gz = (math.radians(float(v)) for v in parts[4:7])
-        rows.append((t_ns, ax, ay, az, gx, gy, gz))
-    if not rows:
-        die(f"no IMU samples in {path}")
-    return rows
 
 
 def nominal_imu_rate(imu) -> float:
@@ -124,23 +92,6 @@ def nominal_imu_rate(imu) -> float:
 def fmt_matrix(m) -> str:
     rows = [", ".join(f"{m[i][j]:.12g}" for j in range(4)) for i in range(4)]
     return "[" + ",\n        ".join(rows) + "]"
-
-
-def stereo_transform(calib: dict):
-    """Return T_c1_c2 (pose of the right camera in the left camera frame)."""
-    stereo = calib.get("stereo_transform")
-    if stereo is not None:
-        r = matrix_from_rowmajor(stereo["rotation_matrix_3x3_rowmajor"], 3, 3)
-        t = [float(v) for v in stereo["translation_m"]]
-    else:
-        r = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
-        t = [float(calib.get("baseline_m", 0.0)), 0.0, 0.0]
-    return [
-        [r[0][0], r[0][1], r[0][2], t[0]],
-        [r[1][0], r[1][1], r[1][2], t[1]],
-        [r[2][0], r[2][1], r[2][2], t[2]],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
 
 
 def camera_block(index: int, camera: dict) -> str:
@@ -165,7 +116,7 @@ def build_yaml(calib: dict, imu_rate: float, n_features: int, th_depth: float) -
     # ORB-SLAM3 wants T_b_c1 (camera -> body/IMU), which is the inverse of the
     # SDK's IMU -> camera transform and equals Basalt's "T_imu_cam".
     t_b_c1 = se3_inverse(imu_to_cam)
-    t_c1_c2 = stereo_transform(calib)
+    t_c1_c2 = read_zed_stereo_transform(calib)
 
     return f"""%YAML:1.0
 
@@ -251,21 +202,6 @@ def resample_imu(imu, rate_hz: float):
     return out
 
 
-def write_imu_csv(path: Path, rows) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
-        handle.write(
-            "#timestamp [ns],w_RS_S_x [rad s^-1],w_RS_S_y [rad s^-1],"
-            "w_RS_S_z [rad s^-1],a_RS_S_x [m s^-2],a_RS_S_y [m s^-2],"
-            "a_RS_S_z [m s^-2]\n"
-        )
-        for t_ns, ax, ay, az, gx, gy, gz in rows:
-            handle.write(
-                f"{t_ns},{gx:.9f},{gy:.9f},{gz:.9f},"
-                f"{ax:.9f},{ay:.9f},{az:.9f}\n"
-            )
-
-
 def link_tree(src: Path, dst: Path) -> None:
     target = Path(os.path.relpath(src, dst.parent))
     if dst.is_symlink():
@@ -293,7 +229,7 @@ def process_sequence(seq: str, args) -> None:
 
     calib = read_calibration(seq_dir / "calibration.json")
     timestamps_ns = read_timestamps_ns(seq_dir / "timestamps.csv")
-    imu = read_imu(seq_dir / "imu.csv")
+    imu = read_imu_csv(seq_dir / "imu.csv", gyro_in_degrees=True)
     rate = nominal_imu_rate(imu)
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -324,7 +260,7 @@ def process_sequence(seq: str, args) -> None:
         if gt.is_dir():
             link_tree(gt, alt / "state_groundtruth_estimate0")
         uniform = resample_imu(imu, args.imu_hz)
-        write_imu_csv(alt / "imu0" / "data.csv", uniform)
+        write_euroc_imu_csv(alt / "imu0" / "data.csv", uniform)
         imu_note = f"uniform {args.imu_hz:.0f} Hz ({len(uniform)} samples)"
     else:
         imu_note = f"raw ({len(imu)} samples, max gap {gaps_ms:.1f} ms)"

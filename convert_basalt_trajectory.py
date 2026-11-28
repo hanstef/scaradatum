@@ -37,11 +37,21 @@ Only the Python standard library is required.
 from __future__ import annotations
 
 import argparse
-import csv
 import json
-import math
 import sys
 from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
+from common import PROJECT_ROOT, die, resolve_path  # noqa: E402
+from geometry import (  # noqa: E402
+    mat4_mul,
+    quat_from_matrix,
+    se3_from_pq,
+    se3_inverse,
+)
+from trajectory_io import read_pose_rows, write_tum_ms  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Configuration -- edit these constants if you do not use the CLI arguments
@@ -50,108 +60,12 @@ from pathlib import Path
 # directory containing this script).
 
 CURRENT_SEQ = "seq01" 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = PROJECT_ROOT / "results" / CURRENT_SEQ / "trajectory.csv"
 CALIB_PATH = PROJECT_ROOT / "euroc_data" / CURRENT_SEQ / "basalt_calib.json"
 
 # Outputs are written next to the CSV:
 #   trajectory.txt      GT-comparable left-camera trajectory
 #   trajectory_raw.txt  raw Basalt IMU trajectory
-
-
-# ---------------------------------------------------------------------------
-# Small helpers
-# ---------------------------------------------------------------------------
-def die(message: str) -> None:
-    print(f"error: {message}", file=sys.stderr)
-    raise SystemExit(1)
-
-
-def resolve_path(path: Path) -> Path:
-    path = Path(path).expanduser()
-    return path if path.is_absolute() else (PROJECT_ROOT / path)
-
-
-# ---------------------------------------------------------------------------
-# Rigid-body / quaternion helpers
-# ---------------------------------------------------------------------------
-def mat4_mul(a, b):
-    return [
-        [sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)]
-        for i in range(4)
-    ]
-
-
-def se3_from_rt(r, t):
-    return [
-        [r[0][0], r[0][1], r[0][2], t[0]],
-        [r[1][0], r[1][1], r[1][2], t[1]],
-        [r[2][0], r[2][1], r[2][2], t[2]],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
-
-
-def se3_from_pq(p, q):
-    """(translation, (qx, qy, qz, qw)) -> 4x4 matrix."""
-    return se3_from_rt(quat_to_matrix(q), p)
-
-
-def se3_inverse(t):
-    r = [[t[i][j] for j in range(3)] for i in range(3)]
-    p = [t[i][3] for i in range(3)]
-    rt = [[r[j][i] for j in range(3)] for i in range(3)]
-    pt = [-sum(rt[i][j] * p[j] for j in range(3)) for i in range(3)]
-    return se3_from_rt(rt, pt)
-
-
-def quat_to_matrix(q):
-    """(qx, qy, qz, qw) -> rotation matrix."""
-    qx, qy, qz, qw = q
-    n = qx * qx + qy * qy + qz * qz + qw * qw
-    if n < 1e-15:
-        return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
-    s = 2.0 / n
-    xx, yy, zz = qx * qx * s, qy * qy * s, qz * qz * s
-    xy, xz, yz = qx * qy * s, qx * qz * s, qy * qz * s
-    wx, wy, wz = qw * qx * s, qw * qy * s, qw * qz * s
-    return [
-        [1.0 - yy - zz, xy - wz, xz + wy],
-        [xy + wz, 1.0 - xx - zz, yz - wx],
-        [xz - wy, yz + wx, 1.0 - xx - yy],
-    ]
-
-
-def quat_from_matrix(r):
-    """Rotation matrix -> (qx, qy, qz, qw), normalized."""
-    trace = r[0][0] + r[1][1] + r[2][2]
-    if trace > 0.0:
-        s = math.sqrt(trace + 1.0) * 2.0
-        qw = 0.25 * s
-        qx = (r[2][1] - r[1][2]) / s
-        qy = (r[0][2] - r[2][0]) / s
-        qz = (r[1][0] - r[0][1]) / s
-    else:
-        i = max(range(3), key=lambda k: r[k][k])
-        if i == 0:
-            s = math.sqrt(1.0 + r[0][0] - r[1][1] - r[2][2]) * 2.0
-            qw = (r[2][1] - r[1][2]) / s
-            qx = 0.25 * s
-            qy = (r[0][1] + r[1][0]) / s
-            qz = (r[0][2] + r[2][0]) / s
-        elif i == 1:
-            s = math.sqrt(1.0 + r[1][1] - r[0][0] - r[2][2]) * 2.0
-            qw = (r[0][2] - r[2][0]) / s
-            qx = (r[0][1] + r[1][0]) / s
-            qy = 0.25 * s
-            qz = (r[1][2] + r[2][1]) / s
-        else:
-            s = math.sqrt(1.0 + r[2][2] - r[0][0] - r[1][1]) * 2.0
-            qw = (r[1][0] - r[0][1]) / s
-            qx = (r[0][2] + r[2][0]) / s
-            qy = (r[1][2] + r[2][1]) / s
-            qz = 0.25 * s
-    n = math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
-    return (qx / n, qy / n, qz / n, qw / n)
 
 
 # ---------------------------------------------------------------------------
@@ -176,35 +90,6 @@ def read_t_i_c0(path: Path):
     return se3_from_pq(p, q)
 
 
-def read_basalt_csv(path: Path):
-    """Read Basalt's trajectory.csv into (timestamp_ns, p, q) tuples."""
-    try:
-        handle = path.open("r", encoding="utf-8", newline="")
-    except FileNotFoundError:
-        die(f"trajectory CSV not found: {path}")
-
-    rows = []
-    with handle:
-        for line_no, row in enumerate(csv.reader(handle), 1):
-            if not row or all(not cell.strip() for cell in row):
-                continue
-            if row[0].lstrip().startswith("#"):
-                continue
-            if len(row) != 8:
-                die(f"{path}:{line_no}: expected 8 columns, got {len(row)}")
-            try:
-                ts_ns = int(row[0])
-                px, py, pz = (float(v) for v in row[1:4])
-                qw, qx, qy, qz = (float(v) for v in row[4:8])
-            except ValueError as exc:
-                die(f"{path}:{line_no}: cannot parse numbers: {exc}")
-            rows.append((ts_ns, [px, py, pz], [qx, qy, qz, qw]))
-
-    if not rows:
-        die(f"no poses found in {path}")
-    return rows
-
-
 def camera_poses(rows, t_i_c0):
     """Express the IMU poses as left-camera poses in the first-camera frame."""
     out = []
@@ -225,22 +110,6 @@ def camera_poses(rows, t_i_c0):
             q_c = tuple(-v for v in q_c)
         out.append((ts_ns, p_c, q_c))
     return out
-
-
-def format_pose(ts_ns, p, q):
-    qx, qy, qz, qw = q
-    return (
-        f"{ts_ns / 1e6:.3f} "
-        f"{p[0]:.7f} {p[1]:.7f} {p[2]:.7f} "
-        f"{qx:.7f} {qy:.7f} {qz:.7f} {qw:.7f}"
-    )
-
-
-def write_tum(path: Path, rows) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
-        for ts_ns, p, q in rows:
-            handle.write(format_pose(ts_ns, p, q) + "\n")
 
 
 # ---------------------------------------------------------------------------
@@ -290,12 +159,12 @@ def main() -> None:
         else csv_path.with_name(csv_path.stem + "_raw.txt")
     )
 
-    rows = read_basalt_csv(csv_path)
+    rows = read_pose_rows(csv_path, strict=True)
     t_i_c0 = read_t_i_c0(calib_path)
     cam_rows = camera_poses(rows, t_i_c0)
 
-    write_tum(cam_out, cam_rows)
-    write_tum(raw_out, rows)
+    write_tum_ms(cam_out, [(ts_ns / 1e6, p, q) for ts_ns, p, q in cam_rows])
+    write_tum_ms(raw_out, [(ts_ns / 1e6, p, q) for ts_ns, p, q in rows])
 
     print(f"read {len(rows)} poses from {csv_path}")
     print(f"wrote camera trajectory: {cam_out}")

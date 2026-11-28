@@ -30,18 +30,37 @@ from __future__ import annotations
 
 import csv
 import json
-import math
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
+from common import PROJECT_ROOT, die, ffmpeg_executable, resolve_path, warn  # noqa: E402
+from geometry import (  # noqa: E402
+    matrix_from_rowmajor,
+    mat4_mul,
+    quat_from_matrix,
+    quat_mul,
+    quat_normalize,
+    quat_to_matrix,
+    se3_inverse,
+)
+from trajectory_io import (  # noqa: E402
+    read_imu_csv,
+    read_pose_rows,
+    read_timestamps_ns,
+    read_zed_stereo_transform,
+    write_euroc_imu_csv,
+)
 
 # ---------------------------------------------------------------------------
 # Configuration -- edit these two constants
 # ---------------------------------------------------------------------------
 # Paths may be absolute or relative to the project root (the parent of the
 # directory containing this script).
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SEQ_DIR = PROJECT_ROOT / "dataset_extracted" / "seq01"
 OUT_DIR = PROJECT_ROOT / "euroc_data" / "seq01"
 
@@ -75,185 +94,6 @@ VIGNETTE_DT_NS = 50_000_000_000
 
 
 # ---------------------------------------------------------------------------
-# Small helpers
-# ---------------------------------------------------------------------------
-def die(message: str) -> None:
-    print(f"error: {message}", file=sys.stderr)
-    raise SystemExit(1)
-
-
-def warn(message: str) -> None:
-    print(f"warning: {message}", file=sys.stderr)
-
-
-def resolve_path(path: Path) -> Path:
-    path = Path(path).expanduser()
-    return path if path.is_absolute() else (PROJECT_ROOT / path)
-
-
-def is_number(text: str) -> bool:
-    try:
-        float(text)
-        return True
-    except ValueError:
-        return False
-
-
-def read_timestamps(path: Path) -> list[int]:
-    """Read timestamp_ms values and return integer nanoseconds."""
-    values: list[int] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        first = line.split(",")[0].strip()
-        if not is_number(first):
-            continue  # header
-        values.append(int(round(float(first) * 1_000_000)))
-    if not values:
-        die(f"no timestamps found in {path}")
-    return values
-
-
-def read_imu(path: Path) -> list[tuple[int, float, float, float, float, float, float]]:
-    """Read imu.csv and return (t_ns, ax, ay, az, gx, gy, gz)."""
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        parts = [p.strip() for p in line.split(",")]
-        if len(parts) < 7 or not is_number(parts[0]):
-            continue  # header
-        ts_ns = int(round(float(parts[0]) * 1_000_000))
-        ax, ay, az = (float(v) for v in parts[1:4])
-        gx, gy, gz = (float(v) for v in parts[4:7])
-        rows.append((ts_ns, ax, ay, az, gx, gy, gz))
-    if not rows:
-        die(f"no IMU samples found in {path}")
-    return rows
-
-
-def read_gt(path: Path):
-    """Read trajectory.txt: timestamp_ms tx ty tz qx qy qz qw."""
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        parts = line.split()
-        if len(parts) < 8 or not is_number(parts[0]):
-            continue
-        ts_ns = int(round(float(parts[0]) * 1_000_000))
-        p = tuple(float(v) for v in parts[1:4])
-        q = tuple(float(v) for v in parts[4:8])  # qx, qy, qz, qw
-        rows.append((ts_ns, p, q))
-    return rows
-
-
-# ---------------------------------------------------------------------------
-# Rigid-body / quaternion helpers
-# ---------------------------------------------------------------------------
-def mat4_mul(a, b):
-    return [
-        [sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)]
-        for i in range(4)
-    ]
-
-
-def se3_from_rt(r, t):
-    return [
-        [r[0][0], r[0][1], r[0][2], t[0]],
-        [r[1][0], r[1][1], r[1][2], t[1]],
-        [r[2][0], r[2][1], r[2][2], t[2]],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
-
-
-def se3_inverse(t):
-    r = [[t[i][j] for j in range(3)] for i in range(3)]
-    p = [t[i][3] for i in range(3)]
-    rt = [[r[j][i] for j in range(3)] for i in range(3)]
-    pt = [-sum(rt[i][j] * p[j] for j in range(3)) for i in range(3)]
-    return se3_from_rt(rt, pt)
-
-
-def quat_from_matrix(r):
-    """Rotation matrix -> (qx, qy, qz, qw), normalized."""
-    trace = r[0][0] + r[1][1] + r[2][2]
-    if trace > 0.0:
-        s = math.sqrt(trace + 1.0) * 2.0
-        qw = 0.25 * s
-        qx = (r[2][1] - r[1][2]) / s
-        qy = (r[0][2] - r[2][0]) / s
-        qz = (r[1][0] - r[0][1]) / s
-    else:
-        i = max(range(3), key=lambda k: r[k][k])
-        if i == 0:
-            s = math.sqrt(1.0 + r[0][0] - r[1][1] - r[2][2]) * 2.0
-            qw = (r[2][1] - r[1][2]) / s
-            qx = 0.25 * s
-            qy = (r[0][1] + r[1][0]) / s
-            qz = (r[0][2] + r[2][0]) / s
-        elif i == 1:
-            s = math.sqrt(1.0 + r[1][1] - r[0][0] - r[2][2]) * 2.0
-            qw = (r[0][2] - r[2][0]) / s
-            qx = (r[0][1] + r[1][0]) / s
-            qy = 0.25 * s
-            qz = (r[1][2] + r[2][1]) / s
-        else:
-            s = math.sqrt(1.0 + r[2][2] - r[0][0] - r[1][1]) * 2.0
-            qw = (r[1][0] - r[0][1]) / s
-            qx = (r[0][2] + r[2][0]) / s
-            qy = (r[1][2] + r[2][1]) / s
-            qz = 0.25 * s
-    n = math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
-    return (qx / n, qy / n, qz / n, qw / n)
-
-
-def quat_to_matrix(q):
-    """(qx, qy, qz, qw) -> rotation matrix."""
-    qx, qy, qz, qw = q
-    n = qx * qx + qy * qy + qz * qz + qw * qw
-    if n < 1e-15:
-        return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
-    s = 2.0 / n
-    xx, yy, zz = qx * qx * s, qy * qy * s, qz * qz * s
-    xy, xz, yz = qx * qy * s, qx * qz * s, qy * qz * s
-    wx, wy, wz = qw * qx * s, qw * qy * s, qw * qz * s
-    return [
-        [1.0 - yy - zz, xy - wz, xz + wy],
-        [xy + wz, 1.0 - xx - zz, yz - wx],
-        [xz - wy, yz + wx, 1.0 - xx - yy],
-    ]
-
-
-def quat_mul(a, b):
-    """Hamilton product of (qx, qy, qz, qw) quaternions."""
-    ax, ay, az, aw = a
-    bx, by, bz, bw = b
-    return (
-        aw * bx + ax * bw + ay * bz - az * by,
-        aw * by - ax * bz + ay * bw + az * bx,
-        aw * bz + ax * by - ay * bx + az * bw,
-        aw * bw - ax * bx - ay * by - az * bz,
-    )
-
-
-def quat_normalize(q):
-    n = math.sqrt(sum(v * v for v in q))
-    if n < 1e-15:
-        die("zero-norm quaternion")
-    return tuple(v / n for v in q)
-
-
-def matrix_from_rowmajor(values, rows, cols):
-    if len(values) != rows * cols:
-        die(f"expected {rows * cols} matrix values, got {len(values)}")
-    return [[float(values[i * cols + j]) for j in range(cols)] for i in range(rows)]
-
-
-# ---------------------------------------------------------------------------
 # Calibration
 # ---------------------------------------------------------------------------
 def build_calibration(calib: dict, imu_rate_hz: float):
@@ -264,15 +104,8 @@ def build_calibration(calib: dict, imu_rate_hz: float):
     # Basalt's "T_imu_cam" JSON field stores T_i_c, i.e. camera -> IMU.
     t_i_c0 = se3_inverse(imu_to_cam)
 
-    stereo = calib.get("stereo_transform")
-    if stereo is not None:
-        r_c0_c1 = matrix_from_rowmajor(stereo["rotation_matrix_3x3_rowmajor"], 3, 3)
-        t_c0_c1 = [float(v) for v in stereo["translation_m"]]
-    else:
-        r_c0_c1 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
-        t_c0_c1 = [float(calib.get("baseline_m", 0.0)), 0.0, 0.0]
-    t_c0_c1 = se3_from_rt(r_c0_c1, t_c0_c1)
-    t_i_c1 = mat4_mul(t_i_c0, t_c0_c1)
+    stereo = read_zed_stereo_transform(calib)
+    t_i_c1 = mat4_mul(t_i_c0, stereo)
 
     def intrinsics(camera):
         intr = {
@@ -344,13 +177,6 @@ def build_calibration(calib: dict, imu_rate_hz: float):
 # ---------------------------------------------------------------------------
 # Frame extraction
 # ---------------------------------------------------------------------------
-def ffmpeg_path() -> str:
-    ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:
-        die("ffmpeg was not found on PATH")
-    return ffmpeg
-
-
 def extract_frames(
     video: Path, data_dir: Path, timestamps_ns: list[int], camera: str
 ) -> str:
@@ -375,7 +201,7 @@ def extract_frames(
 
     pattern = str(tmp_dir / f"frame_%06d{ext}")
     cmd = [
-        ffmpeg_path(),
+        ffmpeg_executable(),
         "-hide_banner",
         "-loglevel",
         "error",
@@ -421,34 +247,6 @@ def write_camera_csv(path: Path, timestamps_ns: list[int], ext: str) -> None:
         writer.writerow(["#timestamp [ns]", "filename"])
         for ts_ns in timestamps_ns:
             writer.writerow([ts_ns, f"{ts_ns}{ext}"])
-
-
-def write_imu_csv(path: Path, imu) -> None:
-    with path.open("w", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(
-            [
-                "#timestamp [ns]",
-                "w_RS_S_x [rad s^-1]",
-                "w_RS_S_y [rad s^-1]",
-                "w_RS_S_z [rad s^-1]",
-                "a_RS_S_x [m s^-2]",
-                "a_RS_S_y [m s^-2]",
-                "a_RS_S_z [m s^-2]",
-            ]
-        )
-        for ts_ns, ax, ay, az, gx, gy, gz in imu:
-            writer.writerow(
-                [
-                    ts_ns,
-                    f"{math.radians(gx):.9f}",
-                    f"{math.radians(gy):.9f}",
-                    f"{math.radians(gz):.9f}",
-                    f"{ax:.9f}",
-                    f"{ay:.9f}",
-                    f"{az:.9f}",
-                ]
-            )
 
 
 def write_gt_csv(path: Path, gt, imu_to_cam) -> None:
@@ -529,17 +327,19 @@ def main() -> None:
             die(f"missing {name} in {seq_dir}")
 
     calibration = json.loads((seq_dir / "calibration.json").read_text(encoding="utf-8"))
-    timestamps_ns = read_timestamps(seq_dir / "timestamps.csv")
-    imu = read_imu(seq_dir / "imu.csv")
+    timestamps_ns = read_timestamps_ns(seq_dir / "timestamps.csv")
+    imu = read_imu_csv(seq_dir / "imu.csv", gyro_in_degrees=True)
     gt_path = seq_dir / "trajectory.txt"
-    gt = read_gt(gt_path) if gt_path.is_file() else []
+    gt = (
+        [
+            (int(round(timestamp * 1_000_000)), position, orientation)
+            for timestamp, position, orientation in read_pose_rows(gt_path)
+        ]
+        if gt_path.is_file()
+        else []
+    )
 
     # --- validation -------------------------------------------------------
-    if len(timestamps_ns) < 2:
-        die("need at least two image timestamps")
-    for i in range(len(timestamps_ns) - 1):
-        if timestamps_ns[i + 1] <= timestamps_ns[i]:
-            die("timestamps.csv is not strictly increasing")
     for i in range(len(imu) - 1):
         if imu[i + 1][0] <= imu[i][0]:
             die("imu.csv timestamps are not strictly increasing")
@@ -582,7 +382,7 @@ def main() -> None:
     # --- CSVs -------------------------------------------------------------
     write_camera_csv(mav0 / "cam0" / "data.csv", timestamps_ns, ext0)
     write_camera_csv(mav0 / "cam1" / "data.csv", timestamps_ns, ext1)
-    write_imu_csv(mav0 / "imu0" / "data.csv", imu)
+    write_euroc_imu_csv(mav0 / "imu0" / "data.csv", imu)
     if gt:
         gt_dir = mav0 / "state_groundtruth_estimate0"
         gt_dir.mkdir(parents=True, exist_ok=True)

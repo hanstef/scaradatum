@@ -27,23 +27,10 @@ import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from eval_traj import read_trajectory  # noqa: E402
-
-
-def write_tum_ms(path: Path, rows) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
-        for t, p, q in rows:
-            if q[3] < 0.0:
-                q = tuple(-v for v in q)
-            handle.write(
-                f"{t * 1000.0:.3f} "
-                f"{p[0]:.7f} {p[1]:.7f} {p[2]:.7f} "
-                f"{q[0]:.7f} {q[1]:.7f} {q[2]:.7f} {q[3]:.7f}\n"
-            )
+from common import PROJECT_ROOT  # noqa: E402
+from trajectory_io import read_poses, write_tum_ms  # noqa: E402
 
 
 def main() -> None:
@@ -71,8 +58,12 @@ def main() -> None:
                 print(f"{seq}: missing {src}", file=sys.stderr)
                 continue
             dst = PROJECT_ROOT / args.dst.format(seq=seq)
-            rows = read_trajectory(src)
-            write_tum_ms(dst, rows)
+            rows = read_poses(src)
+            write_tum_ms(
+                dst,
+                [(t * 1000.0, p, q) for t, p, q in rows],
+                flip_quaternion=True,
+            )
             try:
                 shown = dst.relative_to(PROJECT_ROOT)
             except ValueError:
@@ -82,9 +73,13 @@ def main() -> None:
 
     if not args.input or not args.output:
         parser.error("give INPUT and OUTPUT, or use --batch")
-    rows = read_trajectory(Path(args.input).expanduser())
+    rows = read_poses(Path(args.input).expanduser())
     dst = Path(args.output).expanduser()
-    write_tum_ms(dst, rows)
+    write_tum_ms(
+        dst,
+        [(t * 1000.0, p, q) for t, p, q in rows],
+        flip_quaternion=True,
+    )
     print(f"{len(rows)} poses -> {dst}")
 
 
