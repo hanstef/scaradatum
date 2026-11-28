@@ -23,6 +23,7 @@ The scripts live in `scaradatum/`. The data folders (`dataset_extracted/`, `euro
 - [Troubleshooting](#troubleshooting)
 - [Using another sequence](#using-another-sequence)
 - [External Basalt VIO step](#external-basalt-vio-step)
+- [Local web demo](#local-web-demo)
 
 ## Project layout
 
@@ -54,7 +55,9 @@ project/
     ├── DOCUMENTATION.md
     ├── convert_to_euroc.py
     ├── convert_basalt_trajectory.py
-    └── visualize_trajectory.py
+    ├── visualize_trajectory.py
+    ├── export_web_data.py
+    └── webapp/                 # local Next.js trajectory viewer
 ```
 
 The `euroc_data` folder is the EuRoC-layout dataset consumed by Basalt. The calibration file is still called `basalt_calib.json` because it is Basalt's calibration format; only the parent folder is named `euroc_data`.
@@ -70,6 +73,7 @@ The `euroc_data` folder is the EuRoC-layout dataset consumed by Basalt. The cali
   conda activate hackatum
   ```
 
+- `webapp/`: Node.js 20+ and npm.
 - External Basalt VIO binary (`basalt_vio`) for the VIO step; it is not part of this repository.
 
 ## End-to-end workflow
@@ -532,3 +536,35 @@ basalt_vio \
 - See `basalt_vio --help` for output options (`--result-path`, `--save-trajectory`, etc.).
 
 The VIO output used by the converter is `results/seq01/trajectory.csv`; adjust the path if your Basalt run writes it elsewhere.
+
+## Local web demo
+
+`webapp/` contains a local Next.js viewer that plays the sequence video while
+drawing the reference and estimated trajectories in 3D. It also compares
+per-frame position/orientation errors and aligned metrics.
+
+The viewer reads generated JSON, not raw trajectory text. Generate the data
+first:
+
+```bash
+conda activate hackatum
+python3 export_web_data.py --sequence seq01
+```
+
+Then start the app:
+
+```bash
+cd webapp
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+The exporter reuses `visualize_trajectory.py` for timestamp matching, alignment,
+and metrics, so the webapp reports the same numbers as the CLI. It also creates
+a compressed `left_web.mp4` proxy and a poster image.
+
+To add ORB-SLAM3 or fusion later, add a TUM trajectory entry to
+`webapp/demo.config.json` and rerun the exporter. See `webapp/README.md` for the
+configuration shape and keyboard shortcuts.

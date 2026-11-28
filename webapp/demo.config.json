@@ -1,0 +1,31 @@
+{
+  "sequence": "seq01",
+  "reference": "dataset_extracted/{sequence}/trajectory.txt",
+  "video": {
+    "source": "dataset_extracted/{sequence}/left.mp4",
+    "timestamps": "dataset_extracted/{sequence}/timestamps.csv",
+    "web_name": "left_web.mp4",
+    "poster_name": "poster.jpg",
+    "scale": "960:600",
+    "crf": 23
+  },
+  "max_dt_ms": 20.0,
+  "trajectories": [
+    {
+      "id": "basalt_camera",
+      "label": "Basalt camera",
+      "algorithm": "Basalt",
+      "variant": "camera",
+      "path": "results/{sequence}/trajectory.txt",
+      "color": "#38bdf8"
+    },
+    {
+      "id": "basalt_raw",
+      "label": "Basalt raw IMU",
+      "algorithm": "Basalt",
+      "variant": "raw",
+      "path": "results/{sequence}/trajectory_raw.txt",
+      "color": "#f59e0b"
+    }
+  ]
+}

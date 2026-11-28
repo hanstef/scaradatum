@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+webapp/node_modules/
+webapp/.next/
+webapp/out/
+webapp/.env*.local
+
+# Generated demo assets. Run `python3 export_web_data.py --sequence seq01`
+# to recreate them locally. Do not commit the original videos.
+webapp/public/demo/**/*.mp4
+webapp/public/demo/**/*.jpg
+webapp/public/demo/**/*.json
+!webapp/public/demo/.gitkeep
