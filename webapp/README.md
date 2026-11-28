@@ -88,6 +88,10 @@ algorithm-agnostic, so no component changes are required.
 - Click the error charts to seek the video
 - Use **Reset view** below the 3D scene to return to the video-aligned camera
 
+On desktop, the video, 3D view, and error charts share one workspace row so
+they can be watched together. The metrics table sits below that workspace.
+Presentation mode shows only the video and 3D view.
+
 ## Structure
 
 - `components/DemoViewer.tsx` — page state, data loading, keyboard shortcuts

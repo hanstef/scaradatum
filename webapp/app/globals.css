@@ -161,12 +161,14 @@ select:focus-visible {
 
 .demo-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-columns:
+    minmax(0, 1.08fr)
+    minmax(0, 1fr)
+    minmax(0, 0.72fr);
   grid-template-areas:
-    "video scene"
-    "controls scene"
-    "charts charts"
-    "metrics metrics";
+    "video scene charts"
+    "controls scene charts"
+    "metrics metrics metrics";
   gap: 14px;
   align-items: stretch;
 }
@@ -422,7 +424,7 @@ select:focus-visible {
   grid-area: scene;
   display: flex;
   flex-direction: column;
-  min-height: 620px;
+  min-height: 520px;
 }
 
 .scene-heading {
@@ -455,7 +457,7 @@ select:focus-visible {
 .scene-canvas {
   position: relative;
   flex: 1;
-  min-height: 500px;
+  min-height: 400px;
   overflow: hidden;
   border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 12px;
@@ -692,11 +694,15 @@ select:focus-visible {
 
 .charts-panel {
   grid-area: charts;
+  display: flex;
+  flex-direction: column;
 }
 
 .charts-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  flex: 1;
+  grid-template-columns: 1fr;
+  align-content: start;
   gap: 10px;
 }
 
