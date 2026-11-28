@@ -9,10 +9,15 @@ orbslam3_data/
 outputs/
 results/
 
+# webapp build artifacts and dependencies (webapp/.gitignore covers these too;
+# repeated here so the rules hold even if that file is moved or removed)
 webapp/node_modules/
 webapp/.next/
 webapp/out/
+webapp/build/
 webapp/.env*.local
+webapp/tsconfig.tsbuildinfo
+webapp/next-env.d.ts
 
 # Generated demo assets. Run `python3 export_web_data.py --sequence seq01`
 # to recreate them locally. Do not commit the original videos.
