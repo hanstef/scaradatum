@@ -13,7 +13,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${ORB_IMAGE:-jahaniam/orbslam3:ubuntu20_noetic_cpu}"
-BIN=/ORB_SLAM3/Examples/Stereo-Inertial/stereo_inertial_euroc
 VOCAB=/ORB_SLAM3/Vocabulary/ORBvoc.txt
 
 use_uniform=0

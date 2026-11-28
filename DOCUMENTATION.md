@@ -86,6 +86,10 @@ project/
 └── scaradatum/                 # git repository
     ├── README.md
     ├── DOCUMENTATION.md
+    ├── common.py               # shared paths, die/warn and ffmpeg lookup
+    ├── geometry.py             # quaternion and SE(3) helpers
+    ├── trajectory_io.py        # ZED/EuRoC/TUM readers and writers
+    ├── trajectory_metrics.py   # Horn ATE, association and statistics
     ├── convert_to_euroc.py
     ├── generate_orbslam3_config.py
     ├── setup_orbslam3.sh
@@ -98,6 +102,10 @@ project/
     ├── export_web_data.py
     └── webapp/                 # local Next.js trajectory viewer
 ```
+
+The helper modules `common.py`, `geometry.py`, `trajectory_io.py` and
+`trajectory_metrics.py` are shared by the scripts and use only the Python
+standard library.
 
 The `euroc_data` folder is the EuRoC-layout dataset consumed by ORB-SLAM3 and by
 Basalt. The calibration file is still called `basalt_calib.json` because it is
