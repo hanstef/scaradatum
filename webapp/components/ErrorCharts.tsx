@@ -105,7 +105,7 @@ function ErrorChart({
       <ResponsiveContainer width="100%" height={168}>
         <LineChart
           data={rows}
-          margin={{ top: 8, right: 12, bottom: 0, left: -12 }}
+          margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
           onClick={(state: unknown) => {
             const activeLabel = (state as { activeLabel?: string | number } | null)
               ?.activeLabel;
@@ -130,7 +130,8 @@ function ErrorChart({
             tick={{ fontSize: 11 }}
             tickLine={false}
             axisLine={false}
-            width={46}
+            tickMargin={6}
+            width="auto"
             tickFormatter={(value: number) => value.toFixed(value < 1 ? 3 : 1)}
           />
           <Tooltip
