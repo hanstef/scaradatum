@@ -38,6 +38,11 @@ decode; the source ZED videos are 4:4:4 and cannot be played reliably in a
 browser. The exporter validates the proxy with `ffprobe` and fails if the pixel
 format is wrong.
 
+The 3D scene keeps the first ZED camera frame: **x right, y down, z forward**.
+Its default view looks along the first reference pose's +Z axis with -Y as
+screen-up, matching the video's starting orientation. **Reset view** restores
+that view after orbiting.
+
 The raw TUM files remain the source of truth. Re-run the exporter whenever a
 trajectory changes:
 
@@ -81,6 +86,7 @@ algorithm-agnostic, so no component changes are required.
 - F: fullscreen
 - Esc: exit presentation mode
 - Click the error charts to seek the video
+- Use **Reset view** below the 3D scene to return to the video-aligned camera
 
 ## Structure
 

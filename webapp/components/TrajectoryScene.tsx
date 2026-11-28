@@ -23,8 +23,15 @@ type SceneProps = {
 type Bounds = {
   center: [number, number, number];
   min: [number, number, number];
+  max: [number, number, number];
   size: number;
   distance: number;
+};
+
+type ViewSetup = {
+  position: [number, number, number];
+  target: [number, number, number];
+  up: [number, number, number];
 };
 
 function computeBounds(
@@ -40,7 +47,13 @@ function computeBounds(
   }
 
   if (points.length === 0) {
-    return { center: [0, 0, 0], min: [0, 0, 0], size: 1, distance: 3 };
+    return {
+      center: [0, 0, 0],
+      min: [0, 0, 0],
+      max: [0, 0, 0],
+      size: 1,
+      distance: 3,
+    };
   }
 
   const min: [number, number, number] = [
@@ -62,28 +75,58 @@ function computeBounds(
     0.2,
     Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]),
   );
-  return { center, min, size, distance: size * 2.8 };
+  return { center, min, max, size, distance: size * 2.8 };
 }
 
-function CameraSetup({
-  center,
-  distance,
-}: {
-  center: [number, number, number];
-  distance: number;
-}) {
+function computeView(reference: ReferenceData, bounds: Bounds): ViewSetup {
+  const first = reference.poses[0];
+  if (!first) {
+    return {
+      target: bounds.center,
+      position: [
+        bounds.center[0],
+        bounds.center[1],
+        bounds.center[2] - bounds.distance,
+      ],
+      up: [0, -1, 0],
+    };
+  }
+
+  // TUM/Basalt poses here are camera-to-first-camera transforms.  The data
+  // frame is the ZED camera frame: x right, y down, z forward.  The viewer
+  // should therefore look along the initial camera's +Z axis with -Y up.
+  const orientation = new THREE.Quaternion(
+    first[4],
+    first[5],
+    first[6],
+    first[7],
+  ).normalize();
+  const forward = new THREE.Vector3(0, 0, 1)
+    .applyQuaternion(orientation)
+    .normalize();
+  const up = new THREE.Vector3(0, -1, 0)
+    .applyQuaternion(orientation)
+    .normalize();
+  const target = new THREE.Vector3(...bounds.center);
+  const position = target
+    .clone()
+    .addScaledVector(forward, -bounds.distance);
+
+  return {
+    position: position.toArray() as [number, number, number],
+    target: target.toArray() as [number, number, number],
+    up: up.toArray() as [number, number, number],
+  };
+}
+
+function CameraSetup({ position, target, up }: ViewSetup) {
   const { camera } = useThree();
 
   useEffect(() => {
-    camera.up.set(0, 0, 1);
-    const direction = new THREE.Vector3(0.8, -1, 0.7).normalize();
-    camera.position.set(
-      center[0] + direction.x * distance,
-      center[1] + direction.y * distance,
-      center[2] + direction.z * distance,
-    );
-    camera.lookAt(center[0], center[1], center[2]);
-  }, [camera, center, distance]);
+    camera.up.set(...up);
+    camera.position.set(...position);
+    camera.lookAt(...target);
+  }, [camera, position, target, up]);
 
   return null;
 }
@@ -234,15 +277,19 @@ export default function TrajectoryScene({
     () => computeBounds(reference, selected, alignMode),
     [reference, selected, alignMode],
   );
+  const view = useMemo(() => computeView(reference, bounds), [reference, bounds]);
+  const [viewNonce, setViewNonce] = useState(0);
   const gridSize = Math.max(1, bounds.size * 3);
-  const gridZ = bounds.min[2] - 0.01;
+  const gridY = bounds.max[1] + 0.01;
 
   return (
     <section className="panel scene-panel">
       <div className="panel-heading scene-heading">
         <div>
           <h2>3D trajectory</h2>
-          <span className="panel-kicker">z-up · meters · orbit to inspect</span>
+          <span className="panel-kicker">
+            camera frame · x right · y down · z forward
+          </span>
         </div>
         <div className="scene-legend">
           <span>
@@ -261,21 +308,25 @@ export default function TrajectoryScene({
       <div className="scene-canvas">
         <Canvas
           dpr={[1, 2]}
-          camera={{ fov: 42, near: 0.01, far: 100, position: [1, -1, 1] }}
+          camera={{
+            fov: 42,
+            near: 0.01,
+            far: 100,
+            position: view.position,
+          }}
           gl={{ antialias: true }}
           onCreated={({ camera }) => {
-            camera.up.set(0, 0, 1);
+            camera.up.set(...view.up);
           }}
         >
           <color attach="background" args={["#05070d"]} />
           <ambientLight intensity={1.3} />
           <directionalLight position={[2, -3, 4]} intensity={2.2} />
-          <CameraSetup center={bounds.center} distance={bounds.distance} />
+          <CameraSetup key={viewNonce} {...view} />
 
           <Grid
             args={[gridSize, gridSize]}
-            position={[bounds.center[0], bounds.center[1], gridZ]}
-            rotation={[Math.PI / 2, 0, 0]}
+            position={[bounds.center[0], gridY, bounds.center[2]]}
             cellSize={0.05}
             cellThickness={0.45}
             cellColor="#172033"
@@ -307,7 +358,7 @@ export default function TrajectoryScene({
             makeDefault
             enableDamping
             dampingFactor={0.08}
-            target={bounds.center}
+            target={view.target}
             minDistance={0.15}
             maxDistance={20}
           />
@@ -323,6 +374,13 @@ export default function TrajectoryScene({
       <div className="scene-footer">
         <span>Drag to orbit</span>
         <span>Scroll to zoom</span>
+        <button
+          type="button"
+          className="scene-reset"
+          onClick={() => setViewNonce((value) => value + 1)}
+        >
+          Reset view
+        </button>
         <span>{alignMode === "aligned" ? "aligned view" : "raw view"}</span>
       </div>
     </section>

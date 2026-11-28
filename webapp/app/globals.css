@@ -468,11 +468,27 @@ select:focus-visible {
 
 .scene-footer {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding-top: 9px;
   color: var(--muted);
   font-size: 10px;
+}
+
+.scene-reset {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.scene-reset:hover {
+  color: var(--accent);
 }
 
 .scene-empty,
