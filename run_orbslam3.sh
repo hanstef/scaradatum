@@ -64,7 +64,7 @@ for seq in "${seqs[@]}"; do
   if [ "$use_uniform" -eq 1 ]; then
     data="/data/orbslam3_data/$seq"   # mav0/ with gap-free IMU
   else
-    data="/data/basalt_data/$seq"     # original EuRoC data
+    data="/data/euroc_data/$seq"      # original EuRoC data
   fi
   if [ ! -f "$ROOT/orbslam3_data/$seq/times.txt" ]; then
     echo "error: run generate_orbslam3_config.py for $seq first" >&2

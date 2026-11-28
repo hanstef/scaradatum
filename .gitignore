@@ -1,8 +1,9 @@
 __pycache__/
 *.pyc
 
-# generated data (see README); not part of the source repository
+# generated data (see DOCUMENTATION.md); not part of the source repository
 deliveries/
-basalt_data/
+euroc_data/
 orbslam3_data/
 outputs/
+results/

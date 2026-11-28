@@ -3,9 +3,9 @@
 
 The EuRoC layout produced by ``convert_to_euroc.py`` is reused unchanged:
 
-    basalt_data/<seq>/mav0/cam0/data/<ts_ns>.png
-    basalt_data/<seq>/mav0/cam1/data/<ts_ns>.png
-    basalt_data/<seq>/mav0/imu0/data.csv
+    euroc_data/<seq>/mav0/cam0/data/<ts_ns>.png
+    euroc_data/<seq>/mav0/cam1/data/<ts_ns>.png
+    euroc_data/<seq>/mav0/imu0/data.csv
 
 This script writes, next to it:
 
@@ -18,8 +18,8 @@ With ``--uniform-imu`` an alternative EuRoC tree is created whose IMU stream is
 resampled to a uniform grid (default 200 Hz), which removes the 10-30 ms gaps
 present in the raw ZED recordings:
 
-    orbslam3_data/<seq>/mav0/cam0  -> symlink to basalt_data/.../cam0
-    orbslam3_data/<seq>/mav0/cam1  -> symlink to basalt_data/.../cam1
+    orbslam3_data/<seq>/mav0/cam0  -> symlink to euroc_data/.../cam0
+    orbslam3_data/<seq>/mav0/cam1  -> symlink to euroc_data/.../cam1
     orbslam3_data/<seq>/mav0/imu0/data.csv   resampled IMU (rad/s, m/s^2)
 
 Run:
@@ -45,7 +45,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 from convert_to_euroc import matrix_from_rowmajor, se3_inverse  # noqa: E402
 
 SEQ_ROOT = PROJECT_ROOT / "dataset_extracted"
-EUROC_ROOT = PROJECT_ROOT / "basalt_data"
+EUROC_ROOT = PROJECT_ROOT / "euroc_data"
 OUT_ROOT = PROJECT_ROOT / "orbslam3_data"
 
 # ---------------------------------------------------------------------------
@@ -267,9 +267,14 @@ def write_imu_csv(path: Path, rows) -> None:
 
 
 def link_tree(src: Path, dst: Path) -> None:
-    if dst.is_symlink() or dst.exists():
+    target = Path(os.path.relpath(src, dst.parent))
+    if dst.is_symlink():
+        if Path(os.readlink(dst)) == target:
+            return
+        dst.unlink()          # stale link (e.g. after a data folder rename)
+    elif dst.exists():
         return
-    dst.symlink_to(os.path.relpath(src, dst.parent), target_is_directory=True)
+    dst.symlink_to(target, target_is_directory=True)
 
 
 # ---------------------------------------------------------------------------
