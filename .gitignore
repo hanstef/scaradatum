@@ -2,6 +2,13 @@ __pycache__/
 *.pyc
 .DS_Store
 
+# generated data (see DOCUMENTATION.md); not part of the source repository
+deliveries/
+euroc_data/
+orbslam3_data/
+outputs/
+results/
+
 webapp/node_modules/
 webapp/.next/
 webapp/out/
