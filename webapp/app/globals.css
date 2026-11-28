@@ -814,6 +814,94 @@ td.is-best {
   font-size: 9px;
 }
 
+.row-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.row-toggle:hover,
+.row-toggle:focus-visible {
+  border-color: rgba(148, 163, 184, 0.25);
+  color: var(--accent);
+  outline: none;
+}
+
+.details-row > td {
+  padding: 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(56, 189, 248, 0.035);
+  text-align: left;
+  white-space: normal;
+}
+
+.details-body {
+  padding: 9px 12px 11px;
+}
+
+.details-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 16px;
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+}
+
+.details-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 22px;
+}
+
+.details-title {
+  margin: 0 0 4px;
+  color: #cbd5e1;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.details-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px 14px;
+  margin: 0;
+}
+
+.details-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 2px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.09);
+}
+
+.details-item dt {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.details-item dd {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .empty-state {
   margin: 0;
   padding: 14px;
@@ -997,6 +1085,10 @@ td.is-best {
     grid-template-columns: 1fr;
   }
 
+  .details-panels {
+    grid-template-columns: 1fr;
+  }
+
   .is-presenting .demo-grid {
     grid-template-columns: 1fr;
     grid-template-areas:
@@ -1020,6 +1112,16 @@ td.is-best {
   .panel {
     padding: 10px;
     border-radius: 12px;
+  }
+
+  .details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .details-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
   }
 
   .video-controls {
