@@ -16,11 +16,14 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+os.environ.setdefault("MPLBACKEND", "Agg")
 
 import numpy as np
 from scipy.spatial.transform import Rotation as Rot
