@@ -48,9 +48,11 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 # Paths may be absolute or relative to the project root (the parent of the
 # directory containing this script).
+
+CURRENT_SEQ = "seq01" 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-CSV_PATH = PROJECT_ROOT / "results" / "seq01" / "trajectory.csv"
-CALIB_PATH = PROJECT_ROOT / "basalt_data" / "seq01" / "basalt_calib.json"
+CSV_PATH = PROJECT_ROOT / "results" / CURRENT_SEQ / "trajectory.csv"
+CALIB_PATH = PROJECT_ROOT / "basalt_data" / CURRENT_SEQ / "basalt_calib.json"
 
 # Outputs are written next to the CSV:
 #   trajectory.txt      GT-comparable left-camera trajectory
