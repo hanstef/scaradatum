@@ -15,7 +15,7 @@ import ErrorCharts from "./ErrorCharts";
 import MetricsPanel from "./MetricsPanel";
 import TrajectorySelector from "./TrajectorySelector";
 import VideoPane from "./VideoPane";
-import { loadDemo, loadDemoIndex } from "@/lib/data";
+import { isAbortError, loadDemoIndex, loadDemoWithRetry } from "@/lib/data";
 import type { DemoData, DemoIndex } from "@/lib/types";
 
 const TrajectoryScene = dynamic(() => import("./TrajectoryScene"), {
@@ -42,46 +42,62 @@ export default function DemoViewer() {
   const [rate, setRate] = useState(1);
   const [loop, setLoop] = useState(true);
   const [presentation, setPresentation] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
-    loadDemoIndex()
+    loadDemoIndex(controller.signal)
       .then((index) => {
         if (cancelled) {
           return;
         }
         setSequences(index.sequences);
-        if (index.sequences.length > 0) {
-          setMetaUrl(index.sequences[0].meta);
-        }
+        setMetaUrl((current) => {
+          const stillAvailable = index.sequences.some(
+            (sequence) => sequence.meta === current,
+          );
+          return stillAvailable
+            ? current
+            : (index.sequences[0]?.meta ?? current);
+        });
       })
-      .catch(() => {
-        // The index is optional; the default sequence still works.
+      .catch((error: unknown) => {
+        if (!cancelled && !isAbortError(error)) {
+          // The index is optional; the default sequence still works.
+          console.warn("Could not load the demo index", error);
+        }
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, []);
+  }, [reloadToken]);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
-    loadDemo(metaUrl)
+
+    loadDemoWithRetry(metaUrl, controller.signal)
       .then((next) => {
         if (cancelled) {
           return;
         }
         setData(next);
         setSelectedIds(new Set(next.trajectories.map((trajectory) => trajectory.id)));
+        setLoadError(null);
       })
       .catch((error: unknown) => {
-        if (!cancelled) {
-          setLoadError(error instanceof Error ? error.message : String(error));
+        if (cancelled || isAbortError(error)) {
+          return;
         }
+        setLoadError(error instanceof Error ? error.message : String(error));
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [metaUrl]);
+  }, [metaUrl, reloadToken]);
 
   useEffect(() => {
     let frame = 0;
@@ -174,11 +190,29 @@ export default function DemoViewer() {
     setSelectedIds(new Set([id]));
   }, []);
 
-  const changeSequence = useCallback((nextMetaUrl: string) => {
+  const resetForLoad = useCallback(() => {
     setData(null);
     setLoadError(null);
-    setMetaUrl(nextMetaUrl);
+    setSelectedIds(new Set());
+    setRelativeTimeMs(0);
+    setIsPlaying(false);
   }, []);
+
+  const changeSequence = useCallback(
+    (nextMetaUrl: string) => {
+      if (nextMetaUrl === metaUrl) {
+        return;
+      }
+      resetForLoad();
+      setMetaUrl(nextMetaUrl);
+    },
+    [metaUrl, resetForLoad],
+  );
+
+  const retryLoad = useCallback(() => {
+    resetForLoad();
+    setReloadToken((token) => token + 1);
+  }, [resetForLoad]);
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) {
@@ -266,7 +300,7 @@ export default function DemoViewer() {
       </header>
 
       {loadError ? (
-        <ErrorCard message={loadError} />
+        <ErrorCard message={loadError} onRetry={retryLoad} />
       ) : !data ? (
         <LoadingCard />
       ) : (
@@ -351,7 +385,13 @@ function LoadingCard() {
   );
 }
 
-function ErrorCard({ message }: { message: string }) {
+function ErrorCard({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
   return (
     <main className="error-card">
       <div className="error-icon">
@@ -360,6 +400,10 @@ function ErrorCard({ message }: { message: string }) {
       <div>
         <h2>Demo data not available</h2>
         <p>{message}</p>
+        <button type="button" className="error-retry" onClick={onRetry}>
+          <RotateCcw className="h-3.5 w-3.5" />
+          Retry
+        </button>
         <div className="command-box">
           <Terminal className="h-4 w-4" />
           <code>conda activate hackatum</code>
@@ -369,7 +413,9 @@ function ErrorCard({ message }: { message: string }) {
           <code>npm run export:data</code>
         </div>
         <p className="error-hint">
-          Run the exporter from the repository root, then reload this page.
+          The viewer retries transient failures automatically. If the dev
+          server just restarted, wait a moment and retry. Otherwise run the
+          exporter from the repository root, then reload this page.
         </p>
       </div>
     </main>

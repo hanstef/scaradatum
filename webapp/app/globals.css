@@ -861,6 +861,27 @@ td.is-best {
   color: #fbbf24;
 }
 
+.error-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.error-retry:hover,
+.error-retry:focus-visible {
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #bae6fd;
+  outline: none;
+}
+
 .command-box {
   display: flex;
   align-items: center;
