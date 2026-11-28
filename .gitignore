@@ -3,7 +3,6 @@ __pycache__/
 
 # generated data (see README); not part of the source repository
 deliveries/
-results/
 basalt_data/
 orbslam3_data/
 outputs/

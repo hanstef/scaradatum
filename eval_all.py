@@ -7,8 +7,9 @@ Paths are templates containing ``{seq}``:
         --est 'outputs/orbslam3/{seq}-stereo/f_{seq}-stereo.txt' \
         --gt  'dataset_extracted/{seq}/trajectory.txt' \
         --anchor 2
+    # any other estimate file, for example the keyframe trajectory
     python3 scaradatum/eval_all.py \
-        --est 'results/{seq}/trajectory.txt' \
+        --est 'outputs/orbslam3/{seq}-stereo/kf_{seq}-stereo.txt' \
         --gt  'dataset_extracted/{seq}/trajectory.txt'
 
 Only sequences whose estimate exists are reported, so the script can be run

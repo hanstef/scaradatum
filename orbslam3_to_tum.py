@@ -73,7 +73,11 @@ def main() -> None:
             dst = PROJECT_ROOT / args.dst.format(seq=seq)
             rows = read_trajectory(src)
             write_tum_ms(dst, rows)
-            print(f"{seq}: {len(rows)} poses -> {dst.relative_to(PROJECT_ROOT)}")
+            try:
+                shown = dst.relative_to(PROJECT_ROOT)
+            except ValueError:
+                shown = dst
+            print(f"{seq}: {len(rows)} poses -> {shown}")
         return
 
     if not args.input or not args.output:
