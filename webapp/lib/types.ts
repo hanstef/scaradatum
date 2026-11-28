@@ -85,5 +85,3 @@ export type DemoData = {
   reference: ReferenceData;
   trajectories: LoadedTrajectory[];
 };
-
-export type AlignMode = "aligned" | "raw";

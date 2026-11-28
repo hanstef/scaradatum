@@ -43,6 +43,11 @@ Its default view looks along the first reference pose's +Z axis with -Y as
 screen-up, matching the video's starting orientation. **Reset view** restores
 that view after orbiting.
 
+All displayed trajectories use the exporter's **GT-aligned** poses. The demo
+does not expose an unaligned/source-frame view; raw files such as
+`results/<sequence>/trajectory_raw.txt` remain available as diagnostic data but
+are not comparison layers.
+
 The raw TUM files remain the source of truth. Re-run the exporter whenever a
 trajectory changes:
 
@@ -63,7 +68,7 @@ Edit `webapp/demo.config.json` and add a trajectory entry:
   "id": "orbslam3",
   "label": "ORB-SLAM3",
   "algorithm": "ORB-SLAM3",
-  "variant": "camera",
+  "variant": "camera frame",
   "path": "results/{sequence}/orbslam3.txt",
   "color": "#a78bfa"
 }
@@ -99,6 +104,6 @@ Presentation mode shows only the video and 3D view.
 - `components/VideoPane.tsx` — video and playback controls
 - `components/ErrorCharts.tsx` — synchronized position/orientation error charts
 - `components/MetricsPanel.tsx` — aligned comparison table
-- `components/TrajectorySelector.tsx` — layer and alignment controls
+- `components/TrajectorySelector.tsx` — GT-aligned trajectory layer controls
 - `lib/playback.ts` — timestamp interpolation and binary search
 - `lib/quaternion.ts` — quaternion normalization and slerp

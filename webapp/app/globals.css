@@ -534,44 +534,6 @@ select:focus-visible {
   border-color: var(--border-strong);
 }
 
-.align-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  margin-bottom: 9px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: rgba(2, 6, 23, 0.45);
-}
-
-.align-switch button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.align-switch button.is-active {
-  background: var(--accent-soft);
-  color: #bae6fd;
-  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.2);
-}
-
-.hint {
-  margin: 0 0 9px;
-  color: #fbbf24;
-  font-size: 10px;
-  line-height: 1.45;
-}
-
 .trajectory-list {
   display: flex;
   flex-direction: column;

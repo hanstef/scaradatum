@@ -15,17 +15,9 @@
       "id": "basalt_camera",
       "label": "Basalt camera",
       "algorithm": "Basalt",
-      "variant": "camera",
+      "variant": "camera frame",
       "path": "results/{sequence}/trajectory.txt",
       "color": "#38bdf8"
-    },
-    {
-      "id": "basalt_raw",
-      "label": "Basalt raw IMU",
-      "algorithm": "Basalt",
-      "variant": "raw",
-      "path": "results/{sequence}/trajectory_raw.txt",
-      "color": "#f59e0b"
     }
   ]
 }

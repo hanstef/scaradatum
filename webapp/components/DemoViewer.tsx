@@ -16,7 +16,7 @@ import MetricsPanel from "./MetricsPanel";
 import TrajectorySelector from "./TrajectorySelector";
 import VideoPane from "./VideoPane";
 import { loadDemo, loadDemoIndex } from "@/lib/data";
-import type { AlignMode, DemoData, DemoIndex } from "@/lib/types";
+import type { DemoData, DemoIndex } from "@/lib/types";
 
 const TrajectoryScene = dynamic(() => import("./TrajectoryScene"), {
   ssr: false,
@@ -37,7 +37,6 @@ export default function DemoViewer() {
   const [metaUrl, setMetaUrl] = useState("/demo/seq01/meta.json");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [alignMode, setAlignMode] = useState<AlignMode>("aligned");
   const [relativeTimeMs, setRelativeTimeMs] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [rate, setRate] = useState(1);
@@ -292,7 +291,6 @@ export default function DemoViewer() {
             reference={data.reference}
             trajectories={data.trajectories}
             selectedIds={selectedIds}
-            alignMode={alignMode}
             startMs={data.meta.video.start_ms}
             videoRef={videoRef}
           />
@@ -300,12 +298,10 @@ export default function DemoViewer() {
           <TrajectorySelector
             trajectories={data.trajectories}
             selectedIds={selectedIds}
-            alignMode={alignMode}
             onToggle={toggleSelected}
             onSelectAll={selectAll}
             onSelectNone={selectNone}
             onSolo={solo}
-            onAlignMode={setAlignMode}
           />
 
           <ErrorCharts

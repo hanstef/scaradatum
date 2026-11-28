@@ -5,17 +5,12 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Grid, Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { findPoseIndex, interpolatePose, poseToPoint } from "@/lib/playback";
-import type {
-  AlignMode,
-  LoadedTrajectory,
-  ReferenceData,
-} from "@/lib/types";
+import type { LoadedTrajectory, ReferenceData } from "@/lib/types";
 
 type SceneProps = {
   reference: ReferenceData;
   trajectories: LoadedTrajectory[];
   selectedIds: Set<string>;
-  alignMode: AlignMode;
   startMs: number;
   videoRef: RefObject<HTMLVideoElement | null>;
 };
@@ -37,13 +32,10 @@ type ViewSetup = {
 function computeBounds(
   reference: ReferenceData,
   trajectories: LoadedTrajectory[],
-  alignMode: AlignMode,
 ): Bounds {
   const points: [number, number, number][] = reference.poses.map(poseToPoint);
   for (const trajectory of trajectories) {
-    const poses =
-      alignMode === "aligned" ? trajectory.poses_aligned : trajectory.poses_raw;
-    points.push(...poses.map(poseToPoint));
+    points.push(...trajectory.poses_aligned.map(poseToPoint));
   }
 
   if (points.length === 0) {
@@ -188,16 +180,14 @@ function ReferenceMarker({
 
 function TrajectoryLine({
   trajectory,
-  alignMode,
   startMs,
   videoRef,
 }: {
   trajectory: LoadedTrajectory;
-  alignMode: AlignMode;
   startMs: number;
   videoRef: RefObject<HTMLVideoElement | null>;
 }) {
-  const poses = alignMode === "aligned" ? trajectory.poses_aligned : trajectory.poses_raw;
+  const poses = trajectory.poses_aligned;
   const points = useMemo(() => poses.map(poseToPoint), [poses]);
   const [traveledCount, setTraveledCount] = useState(1);
   const lastCount = useRef(-1);
@@ -265,7 +255,6 @@ export default function TrajectoryScene({
   reference,
   trajectories,
   selectedIds,
-  alignMode,
   startMs,
   videoRef,
 }: SceneProps) {
@@ -274,8 +263,8 @@ export default function TrajectoryScene({
     [trajectories, selectedIds],
   );
   const bounds = useMemo(
-    () => computeBounds(reference, selected, alignMode),
-    [reference, selected, alignMode],
+    () => computeBounds(reference, selected),
+    [reference, selected],
   );
   const view = useMemo(() => computeView(reference, bounds), [reference, bounds]);
   const [viewNonce, setViewNonce] = useState(0);
@@ -348,7 +337,6 @@ export default function TrajectoryScene({
             <TrajectoryLine
               key={trajectory.id}
               trajectory={trajectory}
-              alignMode={alignMode}
               startMs={startMs}
               videoRef={videoRef}
             />
@@ -381,7 +369,7 @@ export default function TrajectoryScene({
         >
           Reset view
         </button>
-        <span>{alignMode === "aligned" ? "aligned view" : "raw view"}</span>
+        <span>GT-aligned camera frame</span>
       </div>
     </section>
   );

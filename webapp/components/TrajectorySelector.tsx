@@ -1,28 +1,24 @@
 "use client";
 
-import { Check, CircleDot, Layers3, SlidersHorizontal } from "lucide-react";
-import type { AlignMode, LoadedTrajectory } from "@/lib/types";
+import { Check, Layers3 } from "lucide-react";
+import type { LoadedTrajectory } from "@/lib/types";
 
 type Props = {
   trajectories: LoadedTrajectory[];
   selectedIds: Set<string>;
-  alignMode: AlignMode;
   onToggle: (id: string) => void;
   onSelectAll: () => void;
   onSelectNone: () => void;
   onSolo: (id: string) => void;
-  onAlignMode: (mode: AlignMode) => void;
 };
 
 export default function TrajectorySelector({
   trajectories,
   selectedIds,
-  alignMode,
   onToggle,
   onSelectAll,
   onSelectNone,
   onSolo,
-  onAlignMode,
 }: Props) {
   return (
     <section className="panel controls-panel">
@@ -32,6 +28,7 @@ export default function TrajectorySelector({
           <h2>Layers</h2>
         </div>
         <div className="flex items-center gap-1">
+          <span className="panel-kicker">GT-aligned</span>
           <button type="button" className="mini-button" onClick={onSelectAll}>
             All
           </button>
@@ -40,32 +37,6 @@ export default function TrajectorySelector({
           </button>
         </div>
       </div>
-
-      <div className="align-switch" role="group" aria-label="Alignment mode">
-        <button
-          type="button"
-          className={alignMode === "aligned" ? "is-active" : ""}
-          onClick={() => onAlignMode("aligned")}
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          Aligned
-        </button>
-        <button
-          type="button"
-          className={alignMode === "raw" ? "is-active" : ""}
-          onClick={() => onAlignMode("raw")}
-        >
-          <CircleDot className="h-3.5 w-3.5" />
-          Raw
-        </button>
-      </div>
-
-      {alignMode === "raw" ? (
-        <p className="hint">
-          Raw shows the original world frames. Use aligned for a fair
-          comparison.
-        </p>
-      ) : null}
 
       <div className="trajectory-list">
         {trajectories.map((trajectory) => {
