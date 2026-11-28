@@ -8,7 +8,14 @@ type Props = {
   trajectories: LoadedTrajectory[];
 };
 
-type MetricKey = "pos_rmse" | "pos_max" | "ori_rmse" | "ori_max" | "coverage";
+type MetricKey =
+  | "pos_mse"
+  | "pos_rmse"
+  | "pos_max"
+  | "ori_mse"
+  | "ori_rmse"
+  | "ori_max"
+  | "coverage";
 
 const COLUMNS: Array<{
   key: MetricKey;
@@ -17,8 +24,10 @@ const COLUMNS: Array<{
   unit: string;
   higherIsBetter?: boolean;
 }> = [
+  { key: "pos_mse", label: "Pos MSE", digits: 4, unit: "m²" },
   { key: "pos_rmse", label: "Pos RMSE", digits: 4, unit: "m" },
   { key: "pos_max", label: "Pos max", digits: 4, unit: "m" },
+  { key: "ori_mse", label: "Ori MSE", digits: 4, unit: "deg²" },
   { key: "ori_rmse", label: "Ori RMSE", digits: 3, unit: "°" },
   { key: "ori_max", label: "Ori max", digits: 3, unit: "°" },
   { key: "coverage", label: "Coverage", digits: 1, unit: "%", higherIsBetter: true },
@@ -29,6 +38,12 @@ function metricValue(trajectory: LoadedTrajectory, key: MetricKey): number {
     return trajectory.coverage * 100;
   }
   return trajectory.metrics[key] ?? Number.NaN;
+}
+
+function formatValue(value: number, digits: number): string {
+  return value !== 0 && Math.abs(value) < 10 ** -digits
+    ? value.toExponential(2)
+    : value.toFixed(digits);
 }
 
 export default function MetricsPanel({ trajectories }: Props) {
@@ -118,7 +133,7 @@ export default function MetricsPanel({ trajectories }: Props) {
                         className={isBest ? "is-best" : undefined}
                       >
                         {Number.isFinite(value)
-                          ? `${value.toFixed(column.digits)}${column.unit === "%" ? "%" : ` ${column.unit}`}`
+                          ? `${formatValue(value, column.digits)}${column.unit === "%" ? "%" : ` ${column.unit}`}`
                           : "—"}
                       </td>
                     );
