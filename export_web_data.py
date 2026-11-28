@@ -92,6 +92,53 @@ def ensure_ffmpeg() -> str:
     return executable
 
 
+def verify_video_proxy(path: Path) -> None:
+    """Refuse to ship an H.264 profile that browsers cannot decode.
+
+    Browsers support H.264 4:2:0 (yuv420p), not the 4:4:4 (yuv444p) profile
+    that the source ZED recordings use.  Catching this here avoids a silent
+    black-video failure in the webapp.
+    """
+    ffprobe = shutil.which("ffprobe")
+    if ffprobe is None:
+        print("warning: ffprobe not found; skipping video codec validation")
+        return
+    result = subprocess.run(
+        [
+            ffprobe,
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=codec_name,profile,pix_fmt",
+            "-of",
+            "default=noprint_wrappers=1",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        die(f"cannot inspect {path}: {result.stderr.strip()}")
+    values = dict(
+        line.split("=", 1)
+        for line in result.stdout.splitlines()
+        if "=" in line
+    )
+    if values.get("pix_fmt") != "yuv420p":
+        die(
+            f"{path}: expected yuv420p for browser playback, "
+            f"got {values.get('pix_fmt')!r}"
+        )
+    print(
+        "video codec: "
+        f"{values.get('codec_name')} / {values.get('profile')} / "
+        f"{values.get('pix_fmt')}"
+    )
+
+
 def make_video_proxy(
     source: Path,
     destination: Path,
@@ -101,6 +148,7 @@ def make_video_proxy(
 ) -> None:
     if destination.exists() and not force:
         print(f"video: keeping existing {destination.name}")
+        verify_video_proxy(destination)
         return
     if not source.is_file():
         die(f"video not found: {source}")
@@ -110,13 +158,21 @@ def make_video_proxy(
         "-i",
         str(source),
         "-vf",
-        f"scale={scale}",
+        f"scale={scale},format=yuv420p",
         "-c:v",
         "libx264",
+        "-profile:v",
+        "high",
+        "-level",
+        "4.0",
+        "-pix_fmt",
+        "yuv420p",
         "-crf",
         str(crf),
         "-preset",
         "veryfast",
+        "-g",
+        "30",
         "-an",
         "-movflags",
         "+faststart",
@@ -124,6 +180,7 @@ def make_video_proxy(
     ]
     print("video:", " ".join(command))
     subprocess.run(command, check=True)
+    verify_video_proxy(destination)
 
 
 def make_poster(source: Path, destination: Path, force: bool) -> None:

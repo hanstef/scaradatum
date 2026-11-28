@@ -33,6 +33,11 @@ uses the alignment and metric functions from `visualize_trajectory.py` and
 writes normalized JSON plus a compressed video proxy into
 `webapp/public/demo/<sequence>/`.
 
+The generated video proxy is H.264 `yuv420p` (4:2:0), which browsers can
+decode; the source ZED videos are 4:4:4 and cannot be played reliably in a
+browser. The exporter validates the proxy with `ffprobe` and fails if the pixel
+format is wrong.
+
 The raw TUM files remain the source of truth. Re-run the exporter whenever a
 trajectory changes:
 

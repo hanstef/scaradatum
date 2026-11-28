@@ -4,7 +4,7 @@
   "video": {
     "source": "dataset_extracted/{sequence}/left.mp4",
     "timestamps": "dataset_extracted/{sequence}/timestamps.csv",
-    "web_name": "left_web.mp4",
+    "web_name": "left_web_h264.mp4",
     "poster_name": "poster.jpg",
     "scale": "960:600",
     "crf": 23

@@ -563,7 +563,9 @@ Open `http://localhost:3000`.
 
 The exporter reuses `visualize_trajectory.py` for timestamp matching, alignment,
 and metrics, so the webapp reports the same numbers as the CLI. It also creates
-a compressed `left_web.mp4` proxy and a poster image.
+a compressed `left_web_h264.mp4` proxy and a poster image. The proxy is encoded
+as H.264 `yuv420p` (4:2:0) because browsers do not reliably decode the source's
+4:4:4 profile.
 
 To add ORB-SLAM3 or fusion later, add a TUM trajectory entry to
 `webapp/demo.config.json` and rerun the exporter. See `webapp/README.md` for the

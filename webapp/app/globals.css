@@ -298,6 +298,44 @@ select:focus-visible {
   backdrop-filter: blur(8px);
 }
 
+.video-error-message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(92%, 430px);
+  padding: 10px 12px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 9px;
+  background: rgba(2, 6, 23, 0.92);
+  color: #fecaca;
+  font-size: 10px;
+  line-height: 1.45;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  backdrop-filter: blur(10px);
+}
+
+.video-error-message svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #f87171;
+}
+
+.video-error-message strong,
+.video-error-message span {
+  display: block;
+}
+
+.video-error-message strong {
+  margin-bottom: 2px;
+  color: #fee2e2;
+  font-size: 11px;
+}
+
 .video-error-row {
   display: flex;
   align-items: center;

@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useRef, type RefObject } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import {
+  AlertTriangle,
   Clock3,
   Maximize2,
   Pause,
@@ -43,6 +44,7 @@ export default function VideoPane({
   onPlayStateChange,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
   const durationMs = Math.max(1, meta.video.duration_s * 1000);
   const currentSeconds = currentTimeMs / 1000;
   const currentErrors = useMemo(() => {
@@ -92,10 +94,30 @@ export default function VideoPane({
           muted
           loop={loop}
           onClick={onTogglePlay}
+          onLoadedData={() => setVideoError(null)}
           onPlay={() => onPlayStateChange(true)}
           onPause={() => onPlayStateChange(false)}
           onEnded={() => onPlayStateChange(false)}
+          onError={() => {
+            const mediaError = videoRef.current?.error;
+            setVideoError(
+              mediaError
+                ? `Media error ${mediaError.code}${mediaError.message ? `: ${mediaError.message}` : ""}`
+                : "The browser could not decode this video.",
+            );
+            onPlayStateChange(false);
+          }}
         />
+
+        {videoError ? (
+          <div className="video-error-message" role="alert">
+            <AlertTriangle className="h-4 w-4" />
+            <div>
+              <strong>Video unavailable</strong>
+              <span>{videoError}</span>
+            </div>
+          </div>
+        ) : null}
 
         <div className="video-hud">
           <div className={`live-badge ${isPlaying ? "is-live" : ""}`}>
