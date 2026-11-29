@@ -4,6 +4,7 @@ import type {
   LoadedTrajectory,
   ReferenceData,
   SequenceMeta,
+  StatsData,
   TrajectoryData,
 } from "./types";
 
@@ -171,4 +172,27 @@ export async function loadDemoWithRetry(
   signal?: AbortSignal,
 ): Promise<DemoData> {
   return withRetry(() => loadDemo(metaUrl, signal), signal);
+}
+
+/**
+ * Load the generated cross-sequence stats summary.
+ */
+export async function loadStats(signal?: AbortSignal): Promise<StatsData> {
+  const stats = await withRetry(
+    () => fetchJson<StatsData>("/demo/stats.json", signal),
+    signal,
+  );
+  if (stats.schema_version !== 1) {
+    throw new DemoDataError(
+      `Unsupported stats schema version: ${stats.schema_version}`,
+      false,
+    );
+  }
+  if (!Array.isArray(stats.sequences)) {
+    throw new DemoDataError(
+      "Invalid stats data: expected a sequences array",
+      false,
+    );
+  }
+  return stats;
 }

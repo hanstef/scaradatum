@@ -234,7 +234,11 @@ def write_json(path: Path, data: Any) -> None:
     except ValueError as exc:
         die(f"cannot serialize {path}: {exc}")
     path.write_text(text + "\n")
-    print(f"wrote {path.relative_to(PROJECT_ROOT)}")
+    try:
+        display = path.relative_to(PROJECT_ROOT)
+    except ValueError:
+        display = path
+    print(f"wrote {display}")
 
 
 def build_trajectory(
@@ -242,8 +246,25 @@ def build_trajectory(
     reference,
     sequence: str,
     max_dt_ms: float,
-) -> dict[str, Any]:
+    *,
+    include_series: bool = True,
+    strict: bool = True,
+) -> dict[str, Any] | None:
+    """Align one estimate to the reference and compute its metrics.
+
+    ``include_series`` controls whether the per-frame poses and errors are
+    included in the result (the viewer needs them, the stats page does not).
+    ``strict`` controls whether a missing file or too few timestamp matches
+    aborts the export or returns ``None`` so the caller can skip that estimate.
+    """
     path = resolve_project_path(spec["path"], sequence)
+    if not path.is_file():
+        message = f"{spec['id']}: trajectory file not found: {path}"
+        if strict:
+            die(message)
+        print(f"warning: {message}", file=sys.stderr)
+        return None
+
     estimate = load_tum(path, spec.get("label", spec["id"]))
     time_scale = float(spec.get("time_scale", 1.0))
     if time_scale != 1.0:
@@ -253,27 +274,23 @@ def build_trajectory(
         reference.ts_ms, estimate.ts_ms, max_dt_ms
     )
     if len(ref_idx) < 3:
-        die(
+        message = (
             f"{spec['id']}: only {len(ref_idx)} matched frames within "
             f"{max_dt_ms} ms"
         )
+        if strict:
+            die(message)
+        print(f"warning: {message}", file=sys.stderr)
+        return None
 
     ref_pos = reference.pos[ref_idx]
     est_pos = estimate.pos[est_idx]
     ref_rots = reference.rots[ref_idx]
     est_rots = estimate.rots[est_idx]
 
-    R_pos, t_pos, aligned_pos = align_positions(est_pos, ref_pos)
+    _, _, aligned_pos = align_positions(est_pos, ref_pos)
     R_ori, ori_err_deg = align_orientations(est_rots, ref_rots)
     pos_err = np.linalg.norm(aligned_pos - ref_pos, axis=1)
-
-    aligned_rots = np.einsum("ij,njk->nik", R_ori, est_rots)
-    aligned_quats = Rot.from_matrix(aligned_rots).as_quat()
-
-    raw_poses = pose_rows(
-        estimate.ts_ms[est_idx], est_pos, estimate.quats[est_idx]
-    )
-    aligned_poses = pose_rows(estimate.ts_ms[est_idx], aligned_pos, aligned_quats)
 
     data: dict[str, Any] = {
         "id": spec["id"],
@@ -281,23 +298,36 @@ def build_trajectory(
         "algorithm": spec.get("algorithm", spec.get("label", spec["id"])),
         "variant": spec.get("variant", ""),
         "source": spec["path"].format(sequence=sequence),
-        "poses_raw": raw_poses,
-        "poses_aligned": aligned_poses,
-        "errors": {
+    }
+
+    if include_series:
+        aligned_rots = np.einsum("ij,njk->nik", R_ori, est_rots)
+        aligned_quats = Rot.from_matrix(aligned_rots).as_quat()
+        data["poses_raw"] = pose_rows(
+            estimate.ts_ms[est_idx], est_pos, estimate.quats[est_idx]
+        )
+        data["poses_aligned"] = pose_rows(
+            estimate.ts_ms[est_idx], aligned_pos, aligned_quats
+        )
+        data["errors"] = {
             "t_ms": [float(value) for value in reference.ts_ms[ref_idx]],
             "pos_m": [float(value) for value in pos_err],
             "ori_deg": [float(value) for value in ori_err_deg],
             "dt_ms": [float(value) for value in dt_ms],
-        },
-        "metrics": metrics_from_stats(
-            error_stats(pos_err), error_stats(ori_err_deg)
-        ),
-        "matched_frames": int(len(ref_idx)),
-        "reference_frames": int(len(reference.ts_ms)),
-        "estimate_frames": int(len(estimate.ts_ms)),
-        "coverage": float(len(ref_idx) / len(reference.ts_ms)),
-        "max_dt_ms": float(np.max(np.abs(dt_ms))),
-    }
+        }
+
+    data.update(
+        {
+            "metrics": metrics_from_stats(
+                error_stats(pos_err), error_stats(ori_err_deg)
+            ),
+            "matched_frames": int(len(ref_idx)),
+            "reference_frames": int(len(reference.ts_ms)),
+            "estimate_frames": int(len(estimate.ts_ms)),
+            "coverage": float(len(ref_idx) / len(reference.ts_ms)),
+            "max_dt_ms": float(np.max(np.abs(dt_ms))),
+        }
+    )
 
     print(
         f"[{spec['id']}] {len(estimate.ts_ms)} frames, "
