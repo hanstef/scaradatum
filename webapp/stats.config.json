@@ -40,6 +40,22 @@
       "variant": "camera frame",
       "path": "outputs/colmap/{sequence}/trajectory.txt",
       "color": "#f59e0b"
+    },
+    {
+      "id": "fusion_weighted",
+      "label": "Fusion weighted",
+      "algorithm": "Fusion",
+      "variant": "weighted",
+      "path": "outputs/fusion/{sequence}/weighted.txt",
+      "color": "#22c55e"
+    },
+    {
+      "id": "fusion_robust",
+      "label": "Fusion robust pair",
+      "algorithm": "Fusion",
+      "variant": "robust pair",
+      "path": "outputs/fusion/{sequence}/robust_pair.txt",
+      "color": "#ef4444"
     }
   ]
 }

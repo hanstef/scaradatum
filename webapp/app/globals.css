@@ -1518,6 +1518,30 @@ td.is-best {
   font-size: 9px;
 }
 
+.stats-comparison-panel .panel-heading {
+  flex-wrap: wrap;
+}
+
+.stats-comparison-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 5px;
+}
+
+.stats-comparison-row.is-off {
+  opacity: 0.55;
+}
+
+.stats-comparison-row.is-off:hover,
+.stats-comparison-row.is-off:focus-within {
+  opacity: 1;
+}
+
+.mini-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 @media (max-width: 620px) {
   .stats-main .panel-heading {
     flex-wrap: wrap;
@@ -1525,6 +1549,10 @@ td.is-best {
 
   .stats-summary-grid,
   .stats-metric-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-comparison-list {
     grid-template-columns: 1fr;
   }
 

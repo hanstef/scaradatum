@@ -81,11 +81,11 @@ export const COLUMNS: MetricColumn[] = [
 
 /**
  * Stats-page variants of the viewer columns: positions in millimetres with
- * two decimals, orientation in degrees with two decimals.
+ * two decimals, orientation in degrees with three decimals.
  */
 export const STATS_COLUMNS: StatsMetricColumn[] = COLUMNS.map((column) => ({
   ...column,
-  digits: column.unit === "%" ? 1 : 2,
+  digits: column.unit === "%" ? 1 : column.unit === "°" ? 3 : 2,
   unit: column.unit === "m" ? "mm" : column.unit,
   scale: column.unit === "m" ? 1000 : 1,
 }));
