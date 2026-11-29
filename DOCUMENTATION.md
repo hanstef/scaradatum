@@ -20,6 +20,7 @@ estimate over every frame and both cameras, with the metric scale fixed by the
 | `convert_basalt_trajectory.py` | *Optional:* convert Basalt's `trajectory.csv` into TUM-style camera/IMU trajectories. |
 | `visualize_trajectory.py` | Compare trajectories against a reference, compute errors, and plot them. |
 | `export_web_data.py` | Export reference-aligned trajectories, metrics, and the video proxy for the local web demo. |
+| `export_stats.py` | Aggregate per-sequence metrics across implementations for the webapp stats page. |
 | `convert_to_colmap.py` | Build the COLMAP rig image tree (`colmap_data/`) and calibration. |
 | `setup_colmap.sh` | Create the `pycolmap` environment (once). |
 | `run_colmap.py` | COLMAP SfM: features, matching, mapping and metric TUM export. |
@@ -117,12 +118,13 @@ project/
     ├── convert_basalt_trajectory.py
     ├── visualize_trajectory.py
     ├── export_web_data.py
+    ├── export_stats.py
     ├── convert_to_colmap.py
     ├── setup_colmap.sh
     ├── run_colmap.py
     ├── run_colmap.sh
     ├── colmap_to_tum.py
-    └── webapp/                 # local Next.js trajectory viewer
+    └── webapp/                 # local Next.js viewer and stats page
 ```
 
 The `euroc_data` folder is the EuRoC-layout dataset consumed by ORB-SLAM3 and by
@@ -209,7 +211,7 @@ outputs/colmap/seq01/{model/, sparse/0/, trajectory.txt, stats.json}
       │  python3 scaradatum/eval_traj.py outputs/colmap/seq01/trajectory.txt \
       │        dataset_extracted/seq01/trajectory.txt --anchor 2
       ▼
-ATE / drift; add the trajectory to webapp/demo.config.json to compare visually
+ATE / drift; add it to webapp/demo.config.json (viewer) and webapp/stats.config.json (stats)
 ```
 
 ## `convert_to_euroc.py`
@@ -1140,6 +1142,21 @@ and metrics, so the webapp reports the same numbers as the CLI. It also creates
 a compressed `left_web_h264.mp4` proxy and a poster image. The proxy is encoded
 as H.264 `yuv420p` (4:2:0) because browsers do not reliably decode the source's
 4:4:4 profile.
+
+The app also exposes `/stats`, a cross-sequence leaderboard for every
+implementation in `webapp/stats.config.json`. `export_stats.py` writes a compact
+metrics-only `webapp/public/demo/stats.json` (no videos or per-frame poses):
+
+```bash
+python3 scaradatum/export_stats.py --config scaradatum/webapp/stats.config.json
+```
+
+The page shows the overall best implementation per metric using the common
+sequences where every implementation has a value, a wins matrix per sequence,
+and per-sequence results with the best value highlighted. Add an implementation
+or sequence to `stats.config.json` and rerun the exporter; the page discovers it
+automatically. Missing trajectories are skipped and reported instead of failing
+the export.
 
 To add ORB-SLAM3, COLMAP or a weighted fusion later:
 

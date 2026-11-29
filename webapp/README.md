@@ -5,6 +5,10 @@ Local Next.js viewer for comparing predicted trajectories against a reference
 master clock: the 3D scene draws the traveled path and current pose while the
 video plays.
 
+The app also has a `/stats` page that ranks every configured implementation
+(Basalt, ORB-SLAM3, COLMAP, and future additions) across the validation
+sequences.
+
 ## Quick start
 
 From the `scaradatum/` repository root:
@@ -17,13 +21,16 @@ The default configs export a COLMAP layer as well, so generate
 conda activate hackatum
 python3 export_web_data.py --config webapp/demo.config.json
 python3 export_web_data.py --config webapp/demo.seq11.config.json
+python3 export_stats.py --config webapp/stats.config.json
 
 cd webapp
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000) for the viewer and
+[http://localhost:3000/stats](http://localhost:3000/stats) for the
+implementation leaderboard.
 
 For a production build:
 
@@ -68,6 +75,63 @@ npm run export:data
 Generated demo assets are intentionally ignored by git. The original videos are
 never copied into the repository.
 
+## Stats page
+
+`/stats` compares every implementation in `webapp/stats.config.json` across the
+validation sequences. It shows:
+
+- a head-to-head summary per implementation (metrics led, metric wins,
+  mean position RMSE, and sequence availability);
+- the overall best implementation per metric, using the **common sequences**
+  where every compared implementation has a value;
+- a wins matrix with the number of sequences where each implementation had the
+  best value per metric;
+- per-sequence results with the best value per metric highlighted.
+
+The page reads `webapp/public/demo/stats.json`, a compact metrics-only file
+written by `export_stats.py` (no per-frame poses or error arrays). Refresh it
+with:
+
+```bash
+# from webapp/, with the hackatum conda environment active
+npm run export:stats
+```
+
+`npm run export:data` also regenerates it alongside the viewer assets. The
+default `stats.config.json` covers `seq01`–`seq10` against the ground truth and
+includes Basalt, ORB-SLAM3, and COLMAP. `seq11` is intentionally excluded: it
+has no ground truth, so `demo.seq11.config.json` uses ORB-SLAM3 as the viewer
+reference, and comparing ORB-SLAM3 against itself on `/stats` would not be
+meaningful. To add it anyway, give the sequence its own `reference` and
+`reference_label` override as shown below — but expect the reference
+implementation to win every metric with zero error.
+
+To add an implementation, append an entry to `webapp/stats.config.json` and
+rerun the exporter. The page groups implementations by `algorithm` and
+`variant` automatically; no component changes are required. When one algorithm
+has a single variant it is shown under its short name (for example `Basalt`);
+multiple variants are disambiguated (`Basalt · IMU frame`).
+
+Sequences can be plain strings or objects with per-sequence overrides:
+
+```json
+{
+  "sequences": [
+    "seq01",
+    {
+      "id": "seq11",
+      "reference": "deliveries/{sequence}.txt",
+      "reference_label": "ORB-SLAM3 (reference)"
+    }
+  ]
+}
+```
+
+A missing trajectory file is skipped with a warning and listed under the
+sequence as **Missing** on the stats page, so a partial dataset still produces
+useful stats. Use `--replace` to drop sequences from an existing `stats.json`
+that are not part of the current run.
+
 ## Adding ORB-SLAM3, COLMAP or fusion
 
 `seq01` already includes ORB-SLAM3 and COLMAP layers next to Basalt, all
@@ -93,7 +157,9 @@ timestamp_ms tx ty tz qx qy qz qw
 
 If the timestamps are in seconds, add `"time_scale": 1000.0` to that entry.
 Then run `npm run export:data` and reload the page. The viewer is
-algorithm-agnostic, so no component changes are required.
+algorithm-agnostic, so no component changes are required. To include the same
+implementation on `/stats`, add the entry to `webapp/stats.config.json` and run
+`npm run export:stats`.
 
 ### COLMAP layer
 
@@ -190,10 +256,16 @@ If the viewer shows **Demo data not available**:
   restart the dev server so it picks up the new files under `public/`.
 - A 4xx response is not retried; run `npm run export:data` to create the
   missing asset.
+- On `/stats`, **Stats data not available** means
+  `webapp/public/demo/stats.json` is missing. Run `npm run export:stats` from
+  `webapp/` and reload. `npm run export:data` also creates it.
 
 ## Structure
 
+- `app/stats/page.tsx` — stats route and page metadata
 - `components/DemoViewer.tsx` — page state, data loading, keyboard shortcuts
+- `components/StatsView.tsx` — implementation leaderboards and per-sequence results
+- `components/DataStateCards.tsx` — shared loading and error cards
 - `components/TrajectoryScene.tsx` — React Three Fiber scene and animated trails
 - `components/VideoPane.tsx` — video and playback controls
 - `components/ErrorCharts.tsx` — synchronized position/orientation error charts
@@ -201,5 +273,8 @@ If the viewer shows **Demo data not available**:
 - `components/TrajectorySelector.tsx` — reference-aligned trajectory layer controls
 - `demo.config.json` — seq01 (GT reference: Basalt + ORB-SLAM3 + COLMAP)
 - `demo.seq11.config.json` — seq11 (no GT: ORB-SLAM3 reference, Basalt + COLMAP)
+- `stats.config.json` — seq01–seq10 implementations included on `/stats`
+- `lib/metrics.ts` — shared metric definitions and formatting
+- `lib/stats.ts` — stats aggregation (wins, common-sequence means, leads)
 - `lib/playback.ts` — timestamp interpolation and binary search
 - `lib/quaternion.ts` — quaternion normalization and slerp

@@ -13,7 +13,8 @@ See [DOCUMENTATION.md](DOCUMENTATION.md#colmap-pipeline).
 See [DOCUMENTATION.md](DOCUMENTATION.md) for script usage, flags, and the end-to-end workflow.
 
 For the local synchronized video + 3D trajectory comparison demo, see [webapp/README.md](webapp/README.md).
-The demo includes COLMAP as an additional trajectory layer for `seq01` and `seq11`.
+The demo includes COLMAP as an additional trajectory layer for `seq01` and `seq11`, and a
+`/stats` page that ranks Basalt, ORB-SLAM3 and COLMAP per metric across `seq01`–`seq10`.
 
 ## Quick start
 

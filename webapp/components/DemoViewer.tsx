@@ -1,16 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
+  BarChart3,
   Loader2,
   Maximize2,
   Minimize2,
   MonitorPlay,
-  RotateCcw,
-  Terminal,
 } from "lucide-react";
+import { ErrorCard, LoadingCard } from "./DataStateCards";
 import ErrorCharts from "./ErrorCharts";
 import MetricsPanel from "./MetricsPanel";
 import TrajectorySelector from "./TrajectorySelector";
@@ -284,6 +284,10 @@ export default function DemoViewer() {
             </span>
           )}
           <span className="local-badge">local demo</span>
+          <Link href="/stats" className="presentation-button">
+            <BarChart3 className="h-4 w-4" />
+            Stats
+          </Link>
           <button
             type="button"
             className="presentation-button"
@@ -300,9 +304,18 @@ export default function DemoViewer() {
       </header>
 
       {loadError ? (
-        <ErrorCard message={loadError} onRetry={retryLoad} />
+        <ErrorCard
+          title="Demo data not available"
+          message={loadError}
+          onRetry={retryLoad}
+          commands={["conda activate hackatum", "npm run export:data"]}
+          hint="The viewer retries transient failures automatically. If the dev server just restarted, wait a moment and retry. Otherwise run the exporter from the repository root, then reload this page."
+        />
       ) : !data ? (
-        <LoadingCard />
+        <LoadingCard
+          title="Loading trajectory data"
+          description="Reading the generated demo JSON and video assets."
+        />
       ) : (
         <main className="demo-grid">
           <VideoPane
@@ -373,51 +386,3 @@ export default function DemoViewer() {
   );
 }
 
-function LoadingCard() {
-  return (
-    <main className="loading-card">
-      <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
-      <div>
-        <h2>Loading trajectory data</h2>
-        <p>Reading the generated demo JSON and video assets.</p>
-      </div>
-    </main>
-  );
-}
-
-function ErrorCard({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
-  return (
-    <main className="error-card">
-      <div className="error-icon">
-        <AlertTriangle className="h-5 w-5" />
-      </div>
-      <div>
-        <h2>Demo data not available</h2>
-        <p>{message}</p>
-        <button type="button" className="error-retry" onClick={onRetry}>
-          <RotateCcw className="h-3.5 w-3.5" />
-          Retry
-        </button>
-        <div className="command-box">
-          <Terminal className="h-4 w-4" />
-          <code>conda activate hackatum</code>
-        </div>
-        <div className="command-box">
-          <RotateCcw className="h-4 w-4" />
-          <code>npm run export:data</code>
-        </div>
-        <p className="error-hint">
-          The viewer retries transient failures automatically. If the dev
-          server just restarted, wait a moment and retry. Otherwise run the
-          exporter from the repository root, then reload this page.
-        </p>
-      </div>
-    </main>
-  );
-}

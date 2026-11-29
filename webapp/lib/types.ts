@@ -87,3 +87,42 @@ export type DemoData = {
   reference: ReferenceData;
   trajectories: LoadedTrajectory[];
 };
+
+export type StatsTrajectory = {
+  id: string;
+  label: string;
+  algorithm: string;
+  variant: string;
+  color: string;
+  source: string;
+  metrics: TrajectoryMetrics;
+  matched_frames: number;
+  reference_frames: number;
+  estimate_frames: number;
+  coverage: number;
+  max_dt_ms: number;
+};
+
+export type StatsSkippedTrajectory = {
+  id: string;
+  label: string;
+  reason: string;
+};
+
+export type StatsSequence = {
+  id: string;
+  title: string;
+  reference: {
+    label: string;
+    source?: string;
+    frames: number;
+  };
+  trajectories: StatsTrajectory[];
+  skipped?: StatsSkippedTrajectory[];
+};
+
+export type StatsData = {
+  schema_version: number;
+  title?: string;
+  sequences: StatsSequence[];
+};

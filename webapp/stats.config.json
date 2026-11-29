@@ -1,0 +1,45 @@
+{
+  "title": "Validation sequences (ground-truth reference)",
+  "title_template": "{sequence}",
+  "reference": "dataset_extracted/{sequence}/trajectory.txt",
+  "reference_label": "Ground truth",
+  "max_dt_ms": 20.0,
+  "sequences": [
+    "seq01",
+    "seq02",
+    "seq03",
+    "seq04",
+    "seq05",
+    "seq06",
+    "seq07",
+    "seq08",
+    "seq09",
+    "seq10"
+  ],
+  "trajectories": [
+    {
+      "id": "basalt_camera",
+      "label": "Basalt camera",
+      "algorithm": "Basalt",
+      "variant": "camera frame",
+      "path": "results/{sequence}/trajectory.txt",
+      "color": "#38bdf8"
+    },
+    {
+      "id": "orbslam3_camera",
+      "label": "ORB-SLAM3",
+      "algorithm": "ORB-SLAM3",
+      "variant": "camera frame",
+      "path": "deliveries/{sequence}.txt",
+      "color": "#a78bfa"
+    },
+    {
+      "id": "colmap_camera",
+      "label": "COLMAP",
+      "algorithm": "COLMAP",
+      "variant": "camera frame",
+      "path": "outputs/colmap/{sequence}/trajectory.txt",
+      "color": "#f59e0b"
+    }
+  ]
+}

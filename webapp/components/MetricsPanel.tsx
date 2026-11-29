@@ -2,78 +2,20 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { BarChart3, ChevronDown, ChevronRight } from "lucide-react";
+import {
+  COLUMNS,
+  DETAIL_SECTIONS,
+  formatMetric,
+  formatValue,
+  metricValue,
+  type MetricKey,
+} from "@/lib/metrics";
 import type { LoadedTrajectory } from "@/lib/types";
 
 type Props = {
   trajectories: LoadedTrajectory[];
   referenceLabel: string;
 };
-
-type MetricKey =
-  | "pos_mean"
-  | "pos_rmse"
-  | "pos_max"
-  | "ori_mean"
-  | "ori_rmse"
-  | "ori_max"
-  | "coverage";
-
-const COLUMNS: Array<{
-  key: MetricKey;
-  label: string;
-  digits: number;
-  unit: string;
-  higherIsBetter?: boolean;
-}> = [
-  { key: "pos_mean", label: "Pos mean", digits: 4, unit: "m" },
-  { key: "pos_rmse", label: "Pos RMSE", digits: 4, unit: "m" },
-  { key: "pos_max", label: "Pos max", digits: 4, unit: "m" },
-  { key: "ori_mean", label: "Ori mean", digits: 3, unit: "°" },
-  { key: "ori_rmse", label: "Ori RMSE", digits: 3, unit: "°" },
-  { key: "ori_max", label: "Ori max", digits: 3, unit: "°" },
-  { key: "coverage", label: "Coverage", digits: 1, unit: "%", higherIsBetter: true },
-];
-
-const DETAIL_SECTIONS: Array<{
-  title: string;
-  metrics: Array<{ key: string; label: string; digits: number; unit: string }>;
-}> = [
-  {
-    title: "Position",
-    metrics: [
-      { key: "pos_mse", label: "MSE", digits: 4, unit: "m²" },
-      { key: "pos_median", label: "Median", digits: 4, unit: "m" },
-      { key: "pos_std", label: "Std", digits: 4, unit: "m" },
-      { key: "pos_min", label: "Min", digits: 4, unit: "m" },
-      { key: "pos_p95", label: "p95", digits: 4, unit: "m" },
-      { key: "pos_final", label: "Final", digits: 4, unit: "m" },
-    ],
-  },
-  {
-    title: "Orientation",
-    metrics: [
-      { key: "ori_mse", label: "MSE", digits: 4, unit: "deg²" },
-      { key: "ori_median", label: "Median", digits: 3, unit: "°" },
-      { key: "ori_std", label: "Std", digits: 3, unit: "°" },
-      { key: "ori_min", label: "Min", digits: 3, unit: "°" },
-      { key: "ori_p95", label: "p95", digits: 3, unit: "°" },
-      { key: "ori_final", label: "Final", digits: 3, unit: "°" },
-    ],
-  },
-];
-
-function metricValue(trajectory: LoadedTrajectory, key: MetricKey): number {
-  if (key === "coverage") {
-    return trajectory.coverage * 100;
-  }
-  return trajectory.metrics[key] ?? Number.NaN;
-}
-
-function formatValue(value: number, digits: number): string {
-  return value !== 0 && Math.abs(value) < 10 ** -digits
-    ? value.toExponential(2)
-    : value.toFixed(digits);
-}
 
 export default function MetricsPanel({ trajectories, referenceLabel }: Props) {
   const [sortKey, setSortKey] = useState<MetricKey>("pos_rmse");
@@ -196,9 +138,7 @@ export default function MetricsPanel({ trajectories, referenceLabel }: Props) {
                             key={column.key}
                             className={isBest ? "is-best" : undefined}
                           >
-                            {Number.isFinite(value)
-                              ? `${formatValue(value, column.digits)}${column.unit === "%" ? "%" : ` ${column.unit}`}`
-                              : "—"}
+                            {formatMetric(value, column)}
                           </td>
                         );
                       })}
@@ -243,9 +183,7 @@ export default function MetricsPanel({ trajectories, referenceLabel }: Props) {
                                         >
                                           <dt>{metric.label}</dt>
                                           <dd>
-                                            {Number.isFinite(value)
-                                              ? `${formatValue(value, metric.digits)} ${metric.unit}`
-                                              : "—"}
+                                            {formatMetric(value, metric)}
                                           </dd>
                                         </div>
                                       );
