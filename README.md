@@ -17,6 +17,9 @@ deliverable (TUM, `timestamp_ms tx ty tz qx qy qz qw`, left-camera pose).
 - **Basalt VIO** - *optional* visual-inertial pipeline, kept for comparison.
 - **Trajectory fusion** - `fusion_traj.py` aligns COLMAP, ORB-SLAM3 and Basalt to
   COLMAP and writes weighted and robust-consensus estimates.
+- **Submission export** - `export_submission.py` validates the robust-fusion
+  trajectories against each sequence's `timestamps.csv` and writes the Task 1 TUM
+  files and zip.
 - **Evaluation and visualisation** - ATE/drift tables, 3D comparison plots, and a
   local Next.js web demo with a per-metric implementation leaderboard.
 
@@ -34,4 +37,5 @@ with ORB-SLAM3, not a lower error floor. Full tables in
 - [Results](DOCUMENTATION.md#results)
 - [COLMAP pipeline](DOCUMENTATION.md#colmap-pipeline)
 - [Trajectory fusion](DOCUMENTATION.md#trajectory-fusion)
+- [Submission export](DOCUMENTATION.md#submission-export)
 - [Web demo](webapp/README.md)

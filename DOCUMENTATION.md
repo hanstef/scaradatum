@@ -27,6 +27,7 @@ estimate over every frame and both cameras, with the metric scale fixed by the
 | `run_colmap.sh` | Wrapper that runs `run_colmap.py` inside `.venv-colmap/`. |
 | `colmap_to_tum.py` | Convert a COLMAP model to metric TUM using the stereo baseline. |
 | `fusion_traj.py` | Late fusion of COLMAP/ORB-SLAM3/Basalt trajectories (weighted or robust-pair). |
+| `export_submission.py` | Validate robust fusion against `timestamps.csv` and build the Task 1 submission files/zip. |
 
 The scripts live in `scaradatum/`. The data folders (`dataset_extracted/`,
 `euroc_data/`, `orbslam3_data/`, `outputs/`, `deliveries/`, `results/`) live at
@@ -227,6 +228,7 @@ for the implementation leaderboard. See [Local web demo](#local-web-demo).
 - [Results](#results)
 - [COLMAP pipeline](#colmap-pipeline)
 - [Trajectory fusion](#trajectory-fusion)
+- [Submission export](#submission-export)
 - [convert_basalt_trajectory.py](#convert_basalt_trajectorypy)
 - [visualize_trajectory.py](#visualize_trajectorypy)
 - [Metric definitions](#metric-definitions)
@@ -1326,6 +1328,26 @@ Each stats file records the input paths, weights or thresholds, branch counts,
 and position/orientation metrics against the reference. For `seq11`, ORB-SLAM3
 is both an input and the reference, so its fusion metrics are circular; use
 `seq01`-`seq10` for accuracy decisions. Generated fusion files are not committed.
+
+## Submission export
+
+`export_submission.py` prepares the Task 1 deliverables from the robust-fusion
+outputs. It validates every trajectory against
+`dataset_extracted/<sequence>/timestamps.csv` (exact frame count and timestamp
+order), applies a rigid first-pose normalization, and writes TUM files with
+metric translations and unit `xyzw` quaternions. The first pose becomes
+`0 0 0 0 0 0 1`; use `--no-normalize-first` for the raw COLMAP frame. Run from
+the `scaradatum/` repository root:
+
+```bash
+conda run -n hackatum python3 export_submission.py
+```
+
+It writes the ten committed files under
+`submission_task1_scaradatum/seq11.txt` ... `seq20.txt`, plus
+`submission_task1_scaradatum.zip` at the project root. The zip contains only the
+ten `.txt` files, with no subdirectories. A `submission_manifest.json` records
+frame counts, checksums and fusion branch diagnostics.
 
 ## Local web demo
 
