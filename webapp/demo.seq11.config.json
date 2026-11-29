@@ -1,6 +1,6 @@
 {
   "sequence": "seq11",
-  "title": "seq11 — Basalt & COLMAP (ORB-SLAM3 reference)",
+  "title": "seq11 — Basalt, COLMAP & Fusion (ORB-SLAM3 reference)",
   "reference": "deliveries/{sequence}.txt",
   "reference_label": "ORB-SLAM3 (reference)",
   "reference_color": "#a78bfa",
@@ -29,6 +29,22 @@
       "variant": "camera frame",
       "path": "outputs/colmap/{sequence}/trajectory.txt",
       "color": "#f59e0b"
+    },
+    {
+      "id": "fusion_weighted",
+      "label": "Fusion weighted",
+      "algorithm": "Fusion",
+      "variant": "COLMAP + ORB-SLAM3",
+      "path": "outputs/fusion/{sequence}/weighted.txt",
+      "color": "#22c55e"
+    },
+    {
+      "id": "fusion_robust",
+      "label": "Fusion robust pair",
+      "algorithm": "Fusion",
+      "variant": "3-way consensus",
+      "path": "outputs/fusion/{sequence}/robust_pair.txt",
+      "color": "#ef4444"
     }
   ]
 }

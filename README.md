@@ -13,7 +13,8 @@ See [DOCUMENTATION.md](DOCUMENTATION.md#colmap-pipeline).
 See [DOCUMENTATION.md](DOCUMENTATION.md) for script usage, flags, and the end-to-end workflow.
 
 For the local synchronized video + 3D trajectory comparison demo, see [webapp/README.md](webapp/README.md).
-The demo includes COLMAP as an additional trajectory layer for `seq01` and `seq11`.
+The demo includes COLMAP and the two fused trajectories as additional layers for
+`seq01` and `seq11`.
 
 ## Quick start
 
@@ -155,3 +156,37 @@ scaradatum/.venv-colmap/bin/python scaradatum/eval_all.py \
 | `Failed to read faiss index` | Do not pass `--vocab-tree`; the default uses long-range image pairs. |
 | Too slow or low memory | `convert_to_colmap.py seq01 --stride 2`, or `--max-features 4000`. |
 | `no such file: dataset_extracted/...` | Run from the repository root and keep `dataset_extracted/`, `euroc_data/` and `outputs/` next to `scaradatum/`. |
+
+## Trajectory fusion
+
+`fusion_traj.py` aligns the COLMAP, ORB-SLAM3 and Basalt camera trajectories to
+COLMAP and writes two fused estimates:
+
+```text
+outputs/fusion/<sequence>/
+├── weighted.txt          # COLMAP 0.35 / ORB-SLAM3 0.65
+├── weighted_stats.json
+├── robust_pair.txt       # 3-way consensus with medoid fallback
+└── robust_pair_stats.json
+```
+
+Run it from the repository root with the `hackatum` environment:
+
+```bash
+conda run -n hackatum python3 fusion_traj.py seq01 seq11 --mode both
+```
+
+The equal-weight COLMAP/ORB comparison is:
+
+```bash
+conda run -n hackatum python3 fusion_traj.py seq01 seq11 \
+    --mode weighted --weights colmap=0.50,orbslam3=0.50 --tag equal
+```
+
+The default weighted weights are the best fixed pair over `seq01`-`seq10`. The
+robust mode uses a 4 mm agreement threshold, a 2.5 pairwise-distance ratio,
+equal closest-pair averaging, and a medoid fallback. Both layers are included
+in the local web demo; see [webapp/README.md](webapp/README.md#fusion-layers).
+
+For `seq11`, ORB-SLAM3 is both an input and the configured reference, so the
+fusion metrics there are circular. Use `seq01`-`seq10` for accuracy decisions.
