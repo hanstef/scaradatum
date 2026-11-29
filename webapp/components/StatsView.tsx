@@ -10,9 +10,11 @@ import {
   Trophy,
 } from "lucide-react";
 import { ErrorCard, LoadingCard } from "./DataStateCards";
+import ImplementationSelector from "./ImplementationSelector";
 import { isAbortError, loadStats } from "@/lib/data";
 import { STATS_COLUMNS, formatMetric, statsValue } from "@/lib/metrics";
 import {
+  buildImplementations,
   computeStatsModel,
   formatDelta,
   formatSequenceList,
@@ -27,11 +29,19 @@ import {
 } from "@/lib/stats";
 import type { StatsData, StatsSequence } from "@/lib/types";
 
+function implementationCountLabel(count: number, total: number): string {
+  const noun = count === 1 ? "implementation" : "implementations";
+  return count === total ? `${count} ${noun}` : `${count} of ${total} ${noun}`;
+}
+
 export default function StatsView() {
   const [data, setData] = useState<StatsData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [sequenceFilter, setSequenceFilter] = useState("all");
+  // Empty means every implementation is included. Storing the hidden keys
+  // instead of the selected ones makes new config entries visible by default.
+  const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -64,9 +74,62 @@ export default function StatsView() {
     };
   }, [reloadToken]);
 
-  const model = useMemo(
-    () => (data ? computeStatsModel(data) : null),
+  const allImplementations = useMemo(
+    () => (data ? buildImplementations(data) : []),
     [data],
+  );
+
+  // Labels are derived from the full set and reused for filtered models so a
+  // hidden variant does not rename its remaining sibling.
+  const implementationLabels = useMemo(
+    () => new Map(allImplementations.map((implementation) => [
+      implementation.key,
+      implementation.label,
+    ])),
+    [allImplementations],
+  );
+
+  const selectedKeys = useMemo(() => {
+    return new Set(
+      allImplementations
+        .filter((implementation) => !hiddenKeys.has(implementation.key))
+        .map((implementation) => implementation.key),
+    );
+  }, [allImplementations, hiddenKeys]);
+
+  const visibleData = useMemo<StatsData | null>(() => {
+    if (!data) {
+      return null;
+    }
+
+    const idToKey = new Map<string, string>();
+    for (const sequence of data.sequences) {
+      for (const trajectory of sequence.trajectories) {
+        idToKey.set(trajectory.id, implementationKey(trajectory));
+      }
+    }
+
+    return {
+      ...data,
+      sequences: data.sequences.map((sequence) => ({
+        ...sequence,
+        trajectories: sequence.trajectories.filter((trajectory) =>
+          selectedKeys.has(implementationKey(trajectory)),
+        ),
+        skipped: sequence.skipped?.filter((entry) => {
+          const key = idToKey.get(entry.id);
+          return key === undefined || selectedKeys.has(key);
+        }),
+      })),
+    };
+  }, [data, selectedKeys]);
+
+  const model = useMemo(
+    () =>
+      visibleData
+        ? computeStatsModel(visibleData, implementationLabels)
+        : null,
+    [visibleData, implementationLabels],
   );
 
   const retry = useCallback(() => {
@@ -75,17 +138,39 @@ export default function StatsView() {
     setReloadToken((token) => token + 1);
   }, []);
 
+  const toggleImplementation = useCallback((key: string) => {
+    setHiddenKeys((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }, []);
+
+  const selectAllImplementations = useCallback(() => {
+    setHiddenKeys(new Set());
+  }, []);
+
+  const selectNoImplementations = useCallback(() => {
+    setHiddenKeys(
+      new Set(allImplementations.map((implementation) => implementation.key)),
+    );
+  }, [allImplementations]);
+
   const filteredSequences = useMemo(() => {
-    if (!data) {
+    if (!visibleData) {
       return [];
     }
     if (sequenceFilter === "all") {
-      return data.sequences;
+      return visibleData.sequences;
     }
-    return data.sequences.filter(
+    return visibleData.sequences.filter(
       (sequence) => sequence.id === sequenceFilter,
     );
-  }, [data, sequenceFilter]);
+  }, [visibleData, sequenceFilter]);
 
   const referenceSummary = useMemo(() => {
     if (!model) {
@@ -123,6 +208,39 @@ export default function StatsView() {
     );
   }
 
+  if (model.implementations.length === 0) {
+    return (
+      <div className="demo-shell">
+        <StatsHeader
+          sequenceCount={data.sequences.length}
+          implementationCount={0}
+          implementationTotal={allImplementations.length}
+          referenceSummary={referenceSummary}
+        />
+        <main className="stats-main">
+          {allImplementations.length > 0 ? (
+            <ImplementationSelector
+              implementations={allImplementations}
+              selectedKeys={selectedKeys}
+              sequenceCount={data.sequences.length}
+              onToggle={toggleImplementation}
+              onSelectAll={selectAllImplementations}
+              onSelectNone={selectNoImplementations}
+            />
+          ) : null}
+          <section className="panel">
+            <p className="empty-state">
+              {allImplementations.length === 0
+                ? "No implementations found in stats.json. Run the stats exporter and reload."
+                : "No implementations selected. Use All or enable at least one method in the comparison set."}
+            </p>
+          </section>
+          <MethodologyPanel referenceLabels={model.referenceLabels} />
+        </main>
+      </div>
+    );
+  }
+
   const ranked = rankedImplementations(model);
 
   return (
@@ -130,9 +248,18 @@ export default function StatsView() {
       <StatsHeader
         sequenceCount={data.sequences.length}
         implementationCount={model.implementations.length}
+        implementationTotal={allImplementations.length}
         referenceSummary={referenceSummary}
       />
       <main className="stats-main">
+        <ImplementationSelector
+          implementations={allImplementations}
+          selectedKeys={selectedKeys}
+          sequenceCount={data.sequences.length}
+          onToggle={toggleImplementation}
+          onSelectAll={selectAllImplementations}
+          onSelectNone={selectNoImplementations}
+        />
         <section className="panel stats-hero">
           <div className="panel-heading">
             <div className="flex items-center gap-2">
@@ -146,11 +273,22 @@ export default function StatsView() {
           <p className="stats-lead">{leadSentence(model)}</p>
           <div className="stats-lead-meta">
             <span>{model.sequenceCount} sequences</span>
-            <span>{model.implementations.length} implementations</span>
+            <span>
+              {implementationCountLabel(
+                model.implementations.length,
+                allImplementations.length,
+              )}
+            </span>
             <span>{model.metricCount} metrics</span>
             <span>{referenceSummary}</span>
             <span>lower is better except coverage</span>
           </div>
+          {model.implementations.length === 1 ? (
+            <p className="stats-warning">
+              Only one implementation is selected, so it leads every metric.
+              Enable another method to compare.
+            </p>
+          ) : null}
           <div className="stats-summary-grid">
             {ranked.map((implementation) => (
               <SummaryCard
@@ -236,10 +374,12 @@ export default function StatsView() {
 function StatsHeader({
   sequenceCount,
   implementationCount,
+  implementationTotal,
   referenceSummary,
 }: {
   sequenceCount?: number;
   implementationCount?: number;
+  implementationTotal?: number;
   referenceSummary?: string;
 }) {
   return (
@@ -257,7 +397,10 @@ function StatsHeader({
         ) : null}
         {implementationCount !== undefined ? (
           <span className="sequence-badge">
-            {implementationCount} implementations
+            {implementationCountLabel(
+              implementationCount,
+              implementationTotal ?? implementationCount,
+            )}
           </span>
         ) : null}
         {referenceSummary ? (
@@ -325,7 +468,7 @@ function SummaryCard({
           className="table-swatch"
           style={{ backgroundColor: implementation.color }}
         />
-        <h3>{implementation.label}</h3>
+        <h3 title={implementation.label}>{implementation.label}</h3>
       </div>
       <div className="stats-summary-big">
         <strong>{lead.sole + lead.tied}</strong>
@@ -452,7 +595,10 @@ function MetricCard({
               className="table-swatch"
               style={{ backgroundColor: row.implementation.color }}
             />
-            <span className="stats-rank-label">
+            <span
+              className="stats-rank-label"
+              title={row.implementation.label}
+            >
               {row.implementation.label}
             </span>
             <span className="stats-rank-value">
@@ -686,6 +832,11 @@ function MethodologyPanel({
           for every tied implementation, so the denominator is the number of
           sequences where that implementation has a value. The head-to-head
           cards sum these wins across all metrics.
+        </li>
+        <li>
+          Use the comparison set to include or exclude implementations. Common
+          sequence means, win counts, and per-sequence highlights are
+          recomputed for the selected methods only.
         </li>
         <li>
           Run-to-run variation is a few percent; treat differences below roughly

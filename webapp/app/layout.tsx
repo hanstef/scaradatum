@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "ScaraDatum — Trajectory Studio",
   description:
-    "Synchronized video and 3D comparison of Basalt, ORB-SLAM3 and COLMAP trajectories, plus per-metric implementation stats.",
+    "Synchronized video and 3D comparison of Basalt, ORB-SLAM3, COLMAP and fusion trajectories, plus per-metric implementation stats.",
 };
 
 export const viewport: Viewport = {

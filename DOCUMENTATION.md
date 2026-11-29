@@ -1202,12 +1202,15 @@ python3 scaradatum/export_stats.py --config scaradatum/webapp/stats.config.json
 
 The page shows the overall best implementation per metric using the common
 sequences where every implementation has a value, a wins matrix per sequence,
-and per-sequence results with the best value highlighted. Add an implementation
-or sequence to `stats.config.json` and rerun the exporter; the page discovers it
+and per-sequence results with the best value highlighted. The default config
+ranks Basalt, ORB-SLAM3, COLMAP, and both fusion variants. A comparison-set
+control toggles implementations; common-sequence means, wins, and highlights are
+recomputed for the selected methods only. Add an implementation or sequence to
+`stats.config.json` and rerun the exporter; the page discovers it
 automatically. Missing trajectories are skipped and reported instead of failing
 the export.
 
-To add ORB-SLAM3, COLMAP or a weighted fusion later:
+To add another estimator or fusion variant:
 
 1. Convert the estimate to TUM format. For ORB-SLAM3, use
    `python3 scaradatum/orbslam3_to_tum.py` (the result lives in
@@ -1219,8 +1222,9 @@ To add ORB-SLAM3, COLMAP or a weighted fusion later:
    the ORB-SLAM3 layer of `seq01` is configured),
    `outputs/colmap/{sequence}/trajectory.txt` (the COLMAP layer), or
    `outputs/fusion/{sequence}/weighted.txt` (the weighted fusion layer, already
-   present in both sequence configs).
-3. Rerun the exporter with that config.
+   present in both sequence configs). To rank it on `/stats`, add the same entry
+   to `webapp/stats.config.json`.
+3. Rerun the viewer and stats exporters with those configs.
 
 All configured trajectories are aligned to the configured reference
 automatically. For sequences without ground truth, point `reference` at another

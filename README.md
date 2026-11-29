@@ -15,8 +15,8 @@ See [DOCUMENTATION.md](DOCUMENTATION.md) for script usage, flags, and the end-to
 For the local synchronized video + 3D trajectory comparison demo, see [webapp/README.md](webapp/README.md).
 The demo includes COLMAP and the two fused trajectories as additional layers for
 `seq01` and `seq11`, plus a `/stats` page that ranks the configured
-implementations (Basalt, ORB-SLAM3, COLMAP, and future additions) per metric
-across `seq01`–`seq10`.
+implementations (Basalt, ORB-SLAM3, COLMAP, the two fusion variants, and future
+additions) per metric across `seq01`–`seq10`.
 
 ## Quick start
 

@@ -83,7 +83,10 @@ function metricFor(
   return statsValue(trajectory, column);
 }
 
-export function buildImplementations(stats: StatsData): Implementation[] {
+export function buildImplementations(
+  stats: StatsData,
+  labelHints?: ReadonlyMap<string, string>,
+): Implementation[] {
   const implementations = new Map<string, Implementation>();
   for (const sequence of stats.sequences) {
     for (const trajectory of sequence.trajectories) {
@@ -121,11 +124,26 @@ export function buildImplementations(stats: StatsData): Implementation[] {
     }
   }
 
+  // Keep labels stable when only a subset of implementations is compared:
+  // hiding one Fusion variant must not rename the other from
+  // "Fusion · weighted" back to "Fusion".
+  if (labelHints) {
+    for (const implementation of implementations.values()) {
+      const hint = labelHints.get(implementation.key);
+      if (hint) {
+        implementation.label = hint;
+      }
+    }
+  }
+
   return Array.from(implementations.values());
 }
 
-export function computeStatsModel(stats: StatsData): StatsModel {
-  const implementations = buildImplementations(stats);
+export function computeStatsModel(
+  stats: StatsData,
+  labelHints?: ReadonlyMap<string, string>,
+): StatsModel {
+  const implementations = buildImplementations(stats, labelHints);
   const sequenceIds = stats.sequences.map((sequence) => sequence.id);
   const sequenceWinners: SequenceWinners = new Map();
   const wins = new Map<string, Map<MetricKey, number>>();
@@ -334,6 +352,9 @@ export function leadSentence(model: StatsModel): string {
   const leaders = ranked.filter(
     (implementation) => metricLeadScore(model, implementation) === topScore,
   );
+  if (leaders.length > 2) {
+    return `${leaders.length} implementations are tied at the top of ${topScore} of ${model.metricCount} metrics.`;
+  }
   if (leaders.length > 1) {
     return `${leaders
       .map((implementation) => implementation.label)
@@ -396,5 +417,9 @@ export function formatDelta(
   if (best === 0) {
     return row.mean === 0 ? "best" : "—";
   }
-  return `+${((row.mean / best - 1) * 100).toFixed(1)}%`;
+  const percent = (row.mean / best - 1) * 100;
+  if (percent > 0 && percent < 0.1) {
+    return "<0.1%";
+  }
+  return `+${percent.toFixed(1)}%`;
 }
