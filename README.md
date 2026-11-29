@@ -13,6 +13,7 @@ See [DOCUMENTATION.md](DOCUMENTATION.md#colmap-pipeline).
 See [DOCUMENTATION.md](DOCUMENTATION.md) for script usage, flags, and the end-to-end workflow.
 
 For the local synchronized video + 3D trajectory comparison demo, see [webapp/README.md](webapp/README.md).
+The demo includes COLMAP as an additional trajectory layer for `seq01` and `seq11`.
 
 ## Quick start
 
@@ -115,6 +116,10 @@ outputs/colmap/seq01/
 ├── trajectory.txt     # TUM: timestamp_ms tx ty tz qx qy qz qw (metres)
 └── stats.json         # registered images, points, reprojection error, scale
 ```
+
+The metric TUM trajectory is consumed directly by the local web demo
+(`outputs/colmap/{sequence}/trajectory.txt`); see
+[webapp/README.md](webapp/README.md).
 
 ### 5. Check accuracy (seq01-seq10 only)
 

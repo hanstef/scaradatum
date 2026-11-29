@@ -1,6 +1,6 @@
 {
   "sequence": "seq01",
-  "title": "seq01 — Basalt vs ORB-SLAM3 (GT reference)",
+  "title": "seq01 — Basalt, ORB-SLAM3 & COLMAP (GT reference)",
   "reference": "dataset_extracted/{sequence}/trajectory.txt",
   "reference_label": "Ground truth",
   "reference_color": "#9ca3af",
@@ -29,6 +29,14 @@
       "variant": "camera frame",
       "path": "deliveries/{sequence}.txt",
       "color": "#a78bfa"
+    },
+    {
+      "id": "colmap_camera",
+      "label": "COLMAP",
+      "algorithm": "COLMAP",
+      "variant": "camera frame",
+      "path": "outputs/colmap/{sequence}/trajectory.txt",
+      "color": "#f59e0b"
     }
   ]
 }

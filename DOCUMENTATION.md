@@ -1109,9 +1109,9 @@ errors, and frame coverage per trajectory; expanding a row shows the full error
 distribution (MSE, median, standard deviation, min, p95, and final error).
 
 The demo shows **reference-aligned camera-frame trajectories**. For `seq01` the
-reference is the ZED ground truth and both Basalt and ORB-SLAM3 are compared
+reference is the ZED ground truth and Basalt, ORB-SLAM3 and COLMAP are compared
 against it. For `seq11` (no ground truth) ORB-SLAM3 is the reference and Basalt
-is compared against it. The Aligned/Raw toggle has been removed, and
+and COLMAP are compared against it. The Aligned/Raw toggle has been removed, and
 `results/<sequence>/trajectory_raw.txt` remains a diagnostic artifact rather
 than a comparison layer in the web UI. The 3D scene, error charts, and metrics
 all use the exporter's `poses_aligned` data.
@@ -1141,14 +1141,17 @@ a compressed `left_web_h264.mp4` proxy and a poster image. The proxy is encoded
 as H.264 `yuv420p` (4:2:0) because browsers do not reliably decode the source's
 4:4:4 profile.
 
-To add ORB-SLAM3 or a weighted fusion later:
+To add ORB-SLAM3, COLMAP or a weighted fusion later:
 
 1. Convert the estimate to TUM format. For ORB-SLAM3, use
    `python3 scaradatum/orbslam3_to_tum.py` (the result lives in
-   `deliveries/<sequence>.txt`).
+   `deliveries/<sequence>.txt`). COLMAP already writes TUM to
+   `outputs/colmap/<sequence>/trajectory.txt`.
 2. Add a camera-frame entry to the sequence config, for example
    `webapp/demo.config.json` with path `deliveries/{sequence}.txt` (this is how
-   the ORB-SLAM3 layer of `seq01` is configured).
+   the ORB-SLAM3 layer of `seq01` is configured) or
+   `outputs/colmap/{sequence}/trajectory.txt` (the COLMAP layer, already present
+   in both sequence configs).
 3. Rerun the exporter with that config.
 
 All configured trajectories are aligned to the configured reference
