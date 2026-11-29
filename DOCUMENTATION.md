@@ -25,6 +25,7 @@ estimate over every frame and both cameras, with the metric scale fixed by the
 | `run_colmap.py` | COLMAP SfM: features, matching, mapping and metric TUM export. |
 | `run_colmap.sh` | Wrapper that runs `run_colmap.py` inside `.venv-colmap/`. |
 | `colmap_to_tum.py` | Convert a COLMAP model to metric TUM using the stereo baseline. |
+| `fusion_traj.py` | Late fusion of COLMAP/ORB-SLAM3/Basalt trajectories (weighted or robust-pair). |
 
 The scripts live in `scaradatum/`. The data folders (`dataset_extracted/`,
 `euroc_data/`, `orbslam3_data/`, `outputs/`, `deliveries/`, `results/`) live at
@@ -45,6 +46,7 @@ project root or `scaradatum/`.
 - [eval_traj.py and eval_all.py](#eval_trajpy-and-eval_allpy)
 - [Results](#results)
 - [COLMAP pipeline](#colmap-pipeline)
+- [Trajectory fusion](#trajectory-fusion)
 - [convert_basalt_trajectory.py](#convert_basalt_trajectorypy)
 - [visualize_trajectory.py](#visualize_trajectorypy)
 - [Metric definitions](#metric-definitions)
@@ -1099,6 +1101,51 @@ basalt_vio \
 
 The VIO output used by the converter is `results/seq01/trajectory.csv`; adjust the path if your Basalt run writes it elsewhere.
 
+## Trajectory fusion
+
+`fusion_traj.py` performs late fusion of the camera-frame trajectories. All
+estimates are aligned to **COLMAP** first, because the three methods use
+unrelated world frames; the fused TUM file therefore remains in the COLMAP frame
+and `eval_traj.py` / the web exporter align it to the configured reference.
+
+Two modes are available:
+
+- `weighted` — weighted average of COLMAP and ORB-SLAM3. The default weights are
+  COLMAP 0.35 / ORB-SLAM3 0.65, the best fixed pair over `seq01`-`seq10`.
+- `robust-pair` — three-way consensus. If all methods agree, use a weighted
+  average; if two agree and the third is far away, average the closest pair;
+  otherwise use a medoid fallback. Defaults: 4 mm agreement threshold, 2.5
+  max/min distance ratio, equal closest-pair weighting, medoid fallback, and
+  COLMAP 0.50 / ORB-SLAM3 0.50 / Basalt 0.0 in the all-agree branch.
+
+Run from the repository root:
+
+```bash
+conda run -n hackatum python3 fusion_traj.py seq01 seq11 --mode both
+```
+
+The equal-weight comparison is:
+
+```bash
+conda run -n hackatum python3 fusion_traj.py seq01 seq11 \
+    --mode weighted --weights colmap=0.50,orbslam3=0.50 --tag equal
+```
+
+Outputs:
+
+```text
+outputs/fusion/<sequence>/
+├── weighted.txt
+├── weighted_stats.json
+├── robust_pair.txt
+└── robust_pair_stats.json
+```
+
+Each stats file records the input paths, weights or thresholds, branch counts,
+and position/orientation metrics against the reference. For `seq11`, ORB-SLAM3
+is both an input and the reference, so its fusion metrics are circular; use
+`seq01`-`seq10` for accuracy decisions. Generated fusion files are not committed.
+
 ## Local web demo
 
 `webapp/` contains a local Next.js viewer that plays the sequence video while
@@ -1109,9 +1156,10 @@ errors, and frame coverage per trajectory; expanding a row shows the full error
 distribution (MSE, median, standard deviation, min, p95, and final error).
 
 The demo shows **reference-aligned camera-frame trajectories**. For `seq01` the
-reference is the ZED ground truth and Basalt, ORB-SLAM3 and COLMAP are compared
-against it. For `seq11` (no ground truth) ORB-SLAM3 is the reference and Basalt
-and COLMAP are compared against it. The Aligned/Raw toggle has been removed, and
+reference is the ZED ground truth and Basalt, ORB-SLAM3, COLMAP and the two
+fusion layers are compared against it. For `seq11` (no ground truth) ORB-SLAM3 is
+the reference and Basalt, COLMAP and the fusion layers are compared against it.
+The Aligned/Raw toggle has been removed, and
 `results/<sequence>/trajectory_raw.txt` remains a diagnostic artifact rather
 than a comparison layer in the web UI. The 3D scene, error charts, and metrics
 all use the exporter's `poses_aligned` data.
@@ -1121,6 +1169,7 @@ first:
 
 ```bash
 conda activate hackatum
+python3 scaradatum/fusion_traj.py seq01 seq11 --mode both
 python3 scaradatum/export_web_data.py --config scaradatum/webapp/demo.config.json
 python3 scaradatum/export_web_data.py --config scaradatum/webapp/demo.seq11.config.json
 ```
@@ -1146,12 +1195,14 @@ To add ORB-SLAM3, COLMAP or a weighted fusion later:
 1. Convert the estimate to TUM format. For ORB-SLAM3, use
    `python3 scaradatum/orbslam3_to_tum.py` (the result lives in
    `deliveries/<sequence>.txt`). COLMAP already writes TUM to
-   `outputs/colmap/<sequence>/trajectory.txt`.
+   `outputs/colmap/<sequence>/trajectory.txt`; `fusion_traj.py` writes
+   `outputs/fusion/<sequence>/weighted.txt` and `robust_pair.txt`.
 2. Add a camera-frame entry to the sequence config, for example
    `webapp/demo.config.json` with path `deliveries/{sequence}.txt` (this is how
-   the ORB-SLAM3 layer of `seq01` is configured) or
-   `outputs/colmap/{sequence}/trajectory.txt` (the COLMAP layer, already present
-   in both sequence configs).
+   the ORB-SLAM3 layer of `seq01` is configured),
+   `outputs/colmap/{sequence}/trajectory.txt` (the COLMAP layer), or
+   `outputs/fusion/{sequence}/weighted.txt` (the weighted fusion layer, already
+   present in both sequence configs).
 3. Rerun the exporter with that config.
 
 All configured trajectories are aligned to the configured reference
