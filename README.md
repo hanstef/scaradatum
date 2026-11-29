@@ -192,3 +192,33 @@ in the local web demo; see [webapp/README.md](webapp/README.md#fusion-layers).
 
 For `seq11`, ORB-SLAM3 is both an input and the configured reference, so the
 fusion metrics there are circular. Use `seq01`-`seq10` for accuracy decisions.
+
+## Submission export
+
+`export_submission.py` validates the robust-fusion outputs against each
+sequence's `timestamps.csv`, normalizes the first pose to identity, writes the
+required TUM files, and builds the Task 1 archive. Run from the `scaradatum/`
+repository root:
+
+```bash
+conda run -n hackatum python3 export_submission.py
+```
+
+Outputs:
+
+```text
+scaradatum/submission_task1_scaradatum/
+├── seq11.txt
+├── ...
+└── seq20.txt
+
+submission_task1_scaradatum.zip      # project root, ten files, no subfolders
+submission_manifest.json             # checksums and frame validation
+```
+
+The ten `seq*.txt` files are committed. The zip and manifest are generated
+locally and are not committed. Each trajectory has one pose per image frame,
+timestamps copied from `dataset_extracted/<sequence>/timestamps.csv`, metric
+translations, and unit `xyzw` quaternions. The first pose is normalized to
+`0 0 0 0 0 0 1` by default; pass `--no-normalize-first` to keep the COLMAP
+frame.
