@@ -9,6 +9,10 @@ video plays.
 
 From the `scaradatum/` repository root:
 
+The default configs export a COLMAP layer as well, so generate
+`outputs/colmap/<sequence>/trajectory.txt` first with the COLMAP quick start in
+`../README.md` (or remove the `colmap_camera` entries temporarily).
+
 ```bash
 conda activate hackatum
 python3 export_web_data.py --config webapp/demo.config.json
@@ -46,10 +50,10 @@ screen-up, matching the video's starting orientation. **Reset view** restores
 that view after orbiting.
 
 All displayed trajectories use the exporter's **reference-aligned** poses. For
-`seq01` the reference is the ZED ground truth (Basalt and ORB-SLAM3 are both
-compared against it); for `seq11`, which has no ground truth, ORB-SLAM3 is the
-reference and Basalt is compared against it. The demo does not expose an
-unaligned/source-frame view; raw files such as
+`seq01` the reference is the ZED ground truth (Basalt, ORB-SLAM3 and COLMAP are
+all compared against it); for `seq11`, which has no ground truth, ORB-SLAM3 is
+the reference and Basalt and COLMAP are compared against it. The demo does not
+expose an unaligned/source-frame view; raw files such as
 `results/<sequence>/trajectory_raw.txt` remain available as diagnostic data but
 are not comparison layers.
 
@@ -64,11 +68,11 @@ npm run export:data
 Generated demo assets are intentionally ignored by git. The original videos are
 never copied into the repository.
 
-## Adding ORB-SLAM3 or fusion
+## Adding ORB-SLAM3, COLMAP or fusion
 
-`seq01` already includes an ORB-SLAM3 layer next to Basalt, both compared
-against the ground truth. To add another algorithm, edit the sequence config
-(`webapp/demo.config.json`) and add a trajectory entry:
+`seq01` already includes ORB-SLAM3 and COLMAP layers next to Basalt, all
+compared against the ground truth. To add another algorithm, edit the sequence
+config (`webapp/demo.config.json`) and add a trajectory entry:
 
 ```json
 {
@@ -91,10 +95,39 @@ If the timestamps are in seconds, add `"time_scale": 1000.0` to that entry.
 Then run `npm run export:data` and reload the page. The viewer is
 algorithm-agnostic, so no component changes are required.
 
+### COLMAP layer
+
+`demo.config.json` and `demo.seq11.config.json` include the offline COLMAP
+estimate from `outputs/colmap/{sequence}/trajectory.txt`:
+
+```json
+{
+  "id": "colmap_camera",
+  "label": "COLMAP",
+  "algorithm": "COLMAP",
+  "variant": "camera frame",
+  "path": "outputs/colmap/{sequence}/trajectory.txt",
+  "color": "#f59e0b"
+}
+```
+
+Generate it once from the `scaradatum/` repository root with the top-level
+COLMAP quick start:
+
+```bash
+./setup_colmap.sh
+python3 convert_to_colmap.py seq01 seq11
+./run_colmap.sh seq01 seq11 --method global
+```
+
+The result is already TUM (`timestamp_ms`, metres, left camera), so no
+conversion is needed. Remove the `colmap_camera` entry if you do not want to run
+COLMAP; otherwise `npm run export:data` fails when the trajectory is missing.
+
 ### Sequences without ground truth
 
 `seq11` has no GT, so `webapp/demo.seq11.config.json` uses ORB-SLAM3 as the
-reference and Basalt as the estimate to compare:
+reference, with Basalt and COLMAP as the estimates to compare:
 
 ```json
 {
@@ -110,6 +143,14 @@ reference and Basalt as the estimate to compare:
       "variant": "camera frame",
       "path": "results/{sequence}/trajectory.txt",
       "color": "#38bdf8"
+    },
+    {
+      "id": "colmap_camera",
+      "label": "COLMAP",
+      "algorithm": "COLMAP",
+      "variant": "camera frame",
+      "path": "outputs/colmap/{sequence}/trajectory.txt",
+      "color": "#f59e0b"
     }
   ]
 }
@@ -158,7 +199,7 @@ If the viewer shows **Demo data not available**:
 - `components/ErrorCharts.tsx` — synchronized position/orientation error charts
 - `components/MetricsPanel.tsx` — aligned comparison table
 - `components/TrajectorySelector.tsx` — reference-aligned trajectory layer controls
-- `demo.config.json` — seq01 (GT reference: Basalt + ORB-SLAM3)
-- `demo.seq11.config.json` — seq11 (no GT: ORB-SLAM3 reference, Basalt estimate)
+- `demo.config.json` — seq01 (GT reference: Basalt + ORB-SLAM3 + COLMAP)
+- `demo.seq11.config.json` — seq11 (no GT: ORB-SLAM3 reference, Basalt + COLMAP)
 - `lib/playback.ts` — timestamp interpolation and binary search
 - `lib/quaternion.ts` — quaternion normalization and slerp
