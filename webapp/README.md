@@ -16,8 +16,10 @@ From the `scaradatum/` repository root:
 The default configs also include COLMAP and fused layers, so generate
 `outputs/colmap/<sequence>/trajectory.txt`,
 `outputs/fusion/<sequence>/weighted.txt`, and
-`outputs/fusion/<sequence>/robust_pair.txt` first with the top-level COLMAP and
-fusion quick starts (or remove those entries temporarily).
+`outputs/fusion/<sequence>/robust_pair.txt` first with the COLMAP and fusion
+quick starts in
+[../DOCUMENTATION.md](../DOCUMENTATION.md#quick-start) (or remove those entries
+temporarily).
 
 ```bash
 conda activate hackatum
