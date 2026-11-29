@@ -35,8 +35,187 @@ the project root, i.e. the parent directory of `scaradatum/`. The scripts resolv
 relative paths against that project root, so they can be run from either the
 project root or `scaradatum/`.
 
+## Quick start
+
+This is the short path; every step is documented in detail below. Commands are
+run from the project root (the parent directory of `scaradatum/`). See
+[Prerequisites](#prerequisites) for the full tool list.
+
+### ORB-SLAM3 (main pipeline)
+
+```bash
+scaradatum/setup_orbslam3.sh                        # once: clone, patch and build
+python3 scaradatum/generate_orbslam3_config.py --all
+scaradatum/run_orbslam3.sh seq01 --stereo
+python3 scaradatum/eval_all.py \
+    --est 'outputs/orbslam3/{seq}-stereo/f_{seq}-stereo.txt' \
+    --gt  'dataset_extracted/{seq}/trajectory.txt' --anchor 2
+python3 scaradatum/orbslam3_to_tum.py --batch --seqs seq11 seq12
+```
+
+Validation result on `seq01`-`seq10`: 1.1-2.0 mm ATE (`seq10` is an outlier at
+8.9 mm); full table in [Results](#results).
+
+### COLMAP (offline, no Docker)
+
+The COLMAP path is self-contained: no Docker, no ORB-SLAM3 build, no GPU. It runs
+SIFT extraction, matching and SfM on the CPU through `pycolmap`.
+
+**Requirements:** macOS 14 (Sonoma) or newer on Apple Silicon. `pycolmap` 4.2.1
+publishes `macosx_14_0_arm64` wheels only; Intel Macs must build COLMAP and
+pycolmap from source (see [macOS troubleshooting](#macos-troubleshooting)).
+
+#### 1. Clone and install the tools
+
+```bash
+git clone <repo-url> scaradatum
+xcode-select --install        # only if git/python3 are missing
+brew install uv ffmpeg
+```
+
+`uv` is used to provide Python 3.12 for the `pycolmap` wheel. Without Homebrew,
+install it with `curl -LsSf https://astral.sh/uv/install.sh | sh`. `ffmpeg` is
+only needed if you start from the ZED videos.
+
+#### 2. Get one sequence
+
+Copy these two folders from the shared drive (or from the machine that prepared
+the data):
+
+```text
+dataset_extracted/seq01/     # calibration.json, timestamps.csv, imu.csv, trajectory.txt
+euroc_data/seq01/            # mav0/cam{0,1}/data/*.png (already extracted frames)
+```
+
+`convert_to_colmap.py` uses `dataset_extracted/seq01/calibration.json` and the
+PNG frames in `euroc_data/seq01/`. If you only have the raw videos, run the
+EuRoC converter once after `brew install ffmpeg`:
+
+```bash
+# edit SEQ_DIR and OUT_DIR at the top of convert_to_euroc.py for seq01
+scaradatum/.venv-colmap/bin/python scaradatum/convert_to_euroc.py
+```
+
+#### 3. Install the COLMAP environment (once)
+
+```bash
+chmod +x scaradatum/*.sh          # if the executable bit was lost
+scaradatum/setup_colmap.sh
+```
+
+This creates `scaradatum/.venv-colmap/` with Python 3.12 and installs `pycolmap`.
+With `uv` it downloads Python 3.12 if needed; without `uv` it falls back to
+`python3 -m venv` and requires Python >= 3.10.
+
+Use the venv Python for the stdlib helpers below: the macOS `python3` may be 3.9,
+which is too old for this repository.
+
+#### 4. Run COLMAP
+
+```bash
+scaradatum/.venv-colmap/bin/python scaradatum/convert_to_colmap.py seq01
+scaradatum/run_colmap.sh seq01 --method global
+```
+
+Expected on an M-series Mac: roughly 10-20 minutes for 601 frames (530 s on a
+16-core Linux CPU for `seq01`). The last lines should look like:
+
+```text
+mapping: ... s (global), 1202 images, ~23k points
+scale: ...
+trajectory: 601 poses, 2.655 m -> outputs/colmap/seq01/trajectory.txt
+```
+
+Outputs:
+
+```text
+outputs/colmap/seq01/
+├── model/             # binary COLMAP model
+├── sparse/            # raw mapper output (incremental method)
+├── trajectory.txt     # TUM: timestamp_ms tx ty tz qx qy qz qw (metres)
+└── stats.json         # registered images, points, reprojection error, scale
+```
+
+The metric TUM trajectory is consumed directly by the local web demo
+(`outputs/colmap/{sequence}/trajectory.txt`); see
+[webapp/README.md](webapp/README.md).
+
+#### 5. Check accuracy (seq01-seq10 only)
+
+```bash
+scaradatum/.venv-colmap/bin/python scaradatum/eval_traj.py \
+    outputs/colmap/seq01/trajectory.txt \
+    dataset_extracted/seq01/trajectory.txt --anchor 2
+```
+
+Expected for `seq01`: `ATE rmse: 1.733 mm`. If `dataset_extracted` is not
+available, the EuRoC ground truth works too:
+`euroc_data/seq01/mav0/state_groundtruth_estimate0/data.csv`.
+
+#### 6. Run all sequences
+
+```bash
+scaradatum/.venv-colmap/bin/python scaradatum/convert_to_colmap.py --all
+scaradatum/run_colmap.sh --all --method global
+scaradatum/.venv-colmap/bin/python scaradatum/eval_all.py \
+    --est 'outputs/colmap/{seq}/trajectory.txt' \
+    --gt  'dataset_extracted/{seq}/trajectory.txt' --anchor 2
+```
+
+#### macOS troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `No matching distribution found for pycolmap` | Python < 3.10, macOS < 14, or Intel Mac. Run `brew install uv`, delete `scaradatum/.venv-colmap`, and re-run `setup_colmap.sh` (it installs Python 3.12). On an Intel Mac, use a Linux machine/cloud runner or build COLMAP + pycolmap from source. |
+| The wheel is still missing on an M-series Mac | Check `uname -m`; if it prints `x86_64` the shell is running under Rosetta. Use a native arm64 terminal (and an arm64 Homebrew, normally `/opt/homebrew`), then delete `scaradatum/.venv-colmap` and re-run `setup_colmap.sh`. |
+| `error: Python 3.9... is too old` | `brew install uv` (recommended), or `brew install python@3.12` and run `PYTHON=python3.12 scaradatum/setup_colmap.sh`. |
+| `ffmpeg was not found on PATH` | `brew install ffmpeg`. |
+| `Permission denied` running a `*.sh` | `chmod +x scaradatum/*.sh`. |
+| `Failed to read faiss index` | Do not pass `--vocab-tree`; the default uses long-range image pairs. |
+| Too slow or low memory | `convert_to_colmap.py seq01 --stride 2`, or `--max-features 4000`. |
+| `no such file: dataset_extracted/...` | Run from the project root and keep `dataset_extracted/`, `euroc_data/` and `outputs/` next to `scaradatum/`. |
+
+### Fused trajectories
+
+```bash
+conda run -n hackatum python3 scaradatum/fusion_traj.py seq01 seq11 --mode both
+```
+
+The equal-weight COLMAP/ORB comparison:
+
+```bash
+conda run -n hackatum python3 scaradatum/fusion_traj.py seq01 seq11 \
+    --mode weighted --weights colmap=0.50,orbslam3=0.50 --tag equal
+```
+
+Outputs land in `outputs/fusion/<sequence>/` (`weighted.txt`, `robust_pair.txt`
+and their stats JSON). See [Trajectory fusion](#trajectory-fusion).
+
+### Web demo
+
+The default configs also include COLMAP and fused layers, so generate
+`outputs/colmap/<sequence>/trajectory.txt`,
+`outputs/fusion/<sequence>/weighted.txt`, and
+`outputs/fusion/<sequence>/robust_pair.txt` first with the COLMAP and fusion
+quick starts above (or remove those entries temporarily).
+
+```bash
+conda activate hackatum
+python3 scaradatum/export_web_data.py --config scaradatum/webapp/demo.config.json
+python3 scaradatum/export_web_data.py --config scaradatum/webapp/demo.seq11.config.json
+python3 scaradatum/export_stats.py --config scaradatum/webapp/stats.config.json
+
+cd scaradatum/webapp
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` for the viewer and `http://localhost:3000/stats`
+for the implementation leaderboard. See [Local web demo](#local-web-demo).
+
 ## Table of contents
 
+- [Quick start](#quick-start)
 - [Project layout](#project-layout)
 - [Prerequisites](#prerequisites)
 - [End-to-end workflow](#end-to-end-workflow)
